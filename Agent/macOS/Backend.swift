@@ -19,6 +19,10 @@ enum AgentBackend {
         Typer.insert(request)
     }
 
+    @MainActor static func tap(_ request: AgentRequest) -> AgentTapResponse {
+        Tapper.tap(request)
+    }
+
     @MainActor static func screenshot(_ request: AgentRequest) throws -> AgentScreenshotResponse {
         let selection = try Windows.select(request.window)
         let png = try WindowCapture.png(of: selection.window)

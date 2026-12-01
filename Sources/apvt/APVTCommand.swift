@@ -29,8 +29,8 @@ struct APVT: ParsableCommand {
         (SKILL.md for coding agents) · apvt <command> --help
         """,
         version: "0.5.0",
-        subcommands: [Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, TypeText.self, Net.self, Logs.self, Rules.self, Guide.self, Skill.self, Debug.self]
+        subcommands: [Run.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
+                      Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
 
@@ -188,7 +188,14 @@ struct TargetOptions: ParsableArguments {
     @Option(help: ArgumentHelp("ios-simulator or macos. Default: wherever the one answering app is.", valueName: "platform"))
     var platform: String?
 
-    var target: Target { Target(device: device, app: app, snapshotFile: snapshot, wait: wait, platform: platform, window: window) }
+    @Flag(help: "Wait (up to 5s) until no request is running and the layout stops changing, then look: after a launch, a tap or a reload.")
+    var settle = false
+
+    var target: Target {
+        var t = Target(device: device, app: app, snapshotFile: snapshot, wait: wait, platform: platform, window: window)
+        t.settle = settle ? 5 : 0
+        return t
+    }
 }
 
 struct JSONFlag: ParsableArguments {

@@ -60,6 +60,11 @@ public struct AgentRequest: Codable, Sendable {
     public var submit: Bool?
     /// For `net` and `logs`: a `NetCommand` / `LogsCommand` as JSON text.
     public var payload: String?
+    /// For `tap`: the point, in the snapshot's coordinates (the screen; macOS: the window).
+    public var x: Double?
+    public var y: Double?
+    /// For `tap`: `fallback` skips the synthesized touch / click.
+    public var method: String?
 
     public init(cmd: String, className: String? = nil, match: String? = nil,
                 text: String? = nil, replace: Bool? = nil, submit: Bool? = nil, window: String? = nil, payload: String? = nil) {
@@ -137,6 +142,25 @@ public struct AgentScreenshotResponse: Codable, Sendable {
         self.ok = true
         self.pngBase64 = pngBase64
         self.window = window
+    }
+}
+
+/// The answer to `tap`: how the tap was delivered and what was under the point.
+public struct AgentTapResponse: Codable, Sendable {
+    public var ok: Bool
+    public var error: String?
+    /// `touch` (a synthesized touch), `click` (macOS: mouse events), or a fallback:
+    /// `sendActions`, `table selection`, `collection selection`, `accessibilityActivate`,
+    /// `accessibilityPerformPress`.
+    public var method: String?
+    /// The view under the point.
+    public var hit: String?
+
+    public init(ok: Bool, error: String? = nil, method: String? = nil, hit: String? = nil) {
+        self.ok = ok
+        self.error = error
+        self.method = method
+        self.hit = hit
     }
 }
 

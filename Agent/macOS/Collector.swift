@@ -136,7 +136,8 @@ struct Collector {
         }
         if depth < 200 {
             // A control draws itself (cells, private subviews): its insides are not the app's layout.
-            let opaqueControl = view is NSControl
+            // A table view is the exception: its rows are the app's views (SwiftUI's List too).
+            let opaqueControl = view is NSControl && !(view is NSTableView)
             for sub in view.subviews {
                 let subName = NSStringFromClass(type(of: sub))
                 if isChrome, subName.hasPrefix("NSToolbarItemViewer") {

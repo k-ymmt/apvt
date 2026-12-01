@@ -52,14 +52,31 @@ enum SwiftUIDebugData {
 
     private static func convert(_ list: [_ViewDebug.Data], _ rebuilt: inout [String]) -> [[String: Any]] {
         if list.isEmpty { return [] }
+        if Alone.works {
+            // Each node serialized alone, its children after it: one pass over the tree. (Trying
+            // whole subtrees first serializes the tree again at every level: seconds on a Form.)
+            return list.map { node in
+                let children = Mirror(reflecting: node).descendant("childData") as? [_ViewDebug.Data] ?? []
+                if let alone = Alone.strip(node), let data = _ViewDebug.serializedData([alone]),
+                   var first = (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]])?.first {
+                    first["children"] = convert(children, &rebuilt)
+                    return first
+                }
+                return rebuild(node, children, &rebuilt)
+            }
+        }
         if let data = _ViewDebug.serializedData(list), let nodes = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
             return nodes
         }
         if list.count > 1 { return list.flatMap { convert([$0], &rebuilt) } }
-        // This node, or something below it, does not serialize: rebuild it and go on below.
-        let mirror = Mirror(reflecting: list[0])
+        let children = Mirror(reflecting: list[0]).descendant("childData") as? [_ViewDebug.Data] ?? []
+        return [rebuild(list[0], children, &rebuilt)]
+    }
+
+    /// This node does not serialize: its type, value, position and size, and the nodes below it.
+    private static func rebuild(_ node: _ViewDebug.Data, _ children: [_ViewDebug.Data], _ rebuilt: inout [String]) -> [String: Any] {
+        let mirror = Mirror(reflecting: node)
         let properties = mirror.descendant("data") as? [_ViewDebug.Property: Any] ?? [:]
-        let children = mirror.descendant("childData") as? [_ViewDebug.Data] ?? []
         var out: [[String: Any]] = []
         var name = "?"
         if let type = properties[.type] as? Any.Type {
@@ -76,7 +93,37 @@ enum SwiftUIDebugData {
             out.append(["id": 4, "attribute": ["value": [Double(size.width), Double(size.height)]] as [String: Any]])
         }
         rebuilt.append(name)
-        return [["properties": out, "children": convert(children, &rebuilt)]]
+        return ["properties": out, "children": convert(children, &rebuilt)]
+    }
+
+    /// A node without its children. `_ViewDebug.Data` is opaque: two stored properties,
+    /// `data: [Property: Any]` then `childData: [Data]`, read through Mirror. The second is
+    /// replaced in a copy, after checking at run time that the layout is that one.
+    private enum Alone {
+        static let offset = MemoryLayout<[_ViewDebug.Property: Any]>.stride
+
+        @MainActor static let works: Bool = {
+            guard MemoryLayout<_ViewDebug.Data>.size == offset + MemoryLayout<[_ViewDebug.Data]>.size else { return false }
+            return true
+        }()
+
+        static func strip(_ node: _ViewDebug.Data) -> _ViewDebug.Data? {
+            let mirror = Mirror(reflecting: node)
+            guard mirror.children.map(\.label) == ["data", "childData"],
+                  let children = mirror.descendant("childData") as? [_ViewDebug.Data] else { return nil }
+            var copy = node
+            withUnsafeMutableBytes(of: &copy) { raw in
+                let field = raw.baseAddress!.advanced(by: offset).assumingMemoryBound(to: [_ViewDebug.Data].self)
+                // The same array as the Mirror's: the field is where it is said to be.
+                guard field.pointee.count == children.count else { return }
+                field.pointee = []
+            }
+            let check = Mirror(reflecting: copy)
+            guard (check.descendant("childData") as? [_ViewDebug.Data])?.isEmpty == true,
+                  (check.descendant("data") as? [_ViewDebug.Property: Any])?.count == (mirror.descendant("data") as? [_ViewDebug.Property: Any])?.count
+            else { return nil }
+            return copy
+        }
     }
 
     /// A value as SwiftUI's serializer shapes it, as far as the parser reads it: the type, a

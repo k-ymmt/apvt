@@ -13,6 +13,9 @@ public struct Target: Sendable {
     public var platform: String?
     /// macOS: the window to look at, by number or title; nil: the key window.
     public var window: String?
+    /// Seconds to wait at most for the screen to settle (no request running, two snapshots
+    /// in a row alike) before the snapshot is taken; 0: take it at once.
+    public var settle: Double = 0
 
     public init(device: String?, app: String?, snapshotFile: String?, wait: Double = 0, platform: String? = nil, window: String? = nil) {
         self.device = device
@@ -161,7 +164,50 @@ public enum Session {
             }
         }
         let connection = try connect(target)
+        if target.settle > 0 {
+            return (try settled(connection, window: target.window, timeout: target.settle).snapshot, connection)
+        }
         return (IndexedSnapshot(try connection.snapshot(window: target.window)), connection)
+    }
+
+    public struct Settled {
+        public var snapshot: IndexedSnapshot
+        public var seconds: Double
+        /// false: the timeout came first (still loading or animating).
+        public var settled: Bool
+    }
+
+    /// Snapshots until two in a row lay out alike and no request is running (an animation,
+    /// a spinner or a load finished), or until the timeout.
+    public static func settled(_ connection: Connection, window: String?, timeout: Double) throws -> Settled {
+        let start = Date()
+        var previous: [String]?
+        while true {
+            let snapshot = IndexedSnapshot(try connection.snapshot(window: window))
+            // System chrome (remote views, the titlebar) comes and goes on its own.
+            let entries = snapshot.entries.filter { !$0.system }
+            let layout = entries.map { e in
+                let f = e.frame
+                return "\(e.node.type)|\(e.node.text?.string ?? "")|\(Int(f.x.rounded())),\(Int(f.y.rounded())),\(Int(f.width.rounded())),\(Int(f.height.rounded()))"
+            }
+            let quiet = (snapshot.snapshot.runtime?.pending ?? 0) == 0
+            let elapsed = Date().timeIntervalSince(start)
+            if quiet, layout == previous { return Settled(snapshot: snapshot, seconds: elapsed, settled: true) }
+            if elapsed >= timeout, previous != nil {
+                var s = snapshot
+                var why = quiet ? "something moving" : "\(snapshot.snapshot.runtime?.pending ?? 0) request(s) still running"
+                if quiet, let previous {
+                    let moving = previous.count == layout.count
+                        ? zip(entries, zip(previous, layout)).filter { $0.1.0 != $0.1.1 }.map { "@\($0.0.ref) \($0.0.node.type)" }
+                        : ["the number of views changes (\(previous.count) → \(layout.count))"]
+                    if !moving.isEmpty { why += ": " + moving.prefix(4).joined(separator: ", ") + (moving.count > 4 ? ", …" : "") }
+                }
+                s.snapshot.notes.append("the screen had not settled after \(Int(timeout))s (\(why)): this is how it looked then")
+                return Settled(snapshot: IndexedSnapshot(s.snapshot), seconds: elapsed, settled: false)
+            }
+            previous = layout
+            Thread.sleep(forTimeInterval: 0.2)
+        }
     }
 
     public static func save(_ snapshot: Snapshot, to path: String) throws {

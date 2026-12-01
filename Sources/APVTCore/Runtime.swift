@@ -252,3 +252,95 @@ extension RuntimeSummary {
         return notes
     }
 }
+
+extension Session {
+    public struct TapReport: Sendable, Codable {
+        public var node: String
+        public var x: Double
+        public var y: Double
+        public var method: String
+        public var hit: String?
+        /// The tap landed on another control with its own identifier: something covers the node.
+        public var covered: Bool = false
+        /// Seconds until the screen settled after the tap; nil: it had not after the timeout.
+        public var settledAfter: Double?
+    }
+
+    /// Whether the view hit carries an identifier other than the node's (`… #other …`).
+    public static func covered(identifier: String?, hit: String?) -> Bool {
+        guard let identifier, let hit, let range = hit.range(of: " #") else { return false }
+        let other = hit[range.upperBound...].prefix { $0 != " " }
+        return !other.isEmpty && other != identifier
+    }
+
+    /// Taps (clicks) the middle of the visible part of the one node `selector` matches
+    /// (`apvt tap`), then waits for the screen to settle.
+    public static func tap(_ target: Target, selector: NodeSelector, index: Int?, fallback: Bool) throws -> TapReport {
+        let connection = try connect(target)
+        let s = IndexedSnapshot(try connection.snapshot(window: target.window))
+        let matches = selector.select(in: s)
+        let entry: IndexedSnapshot.Entry
+        if let index {
+            guard index >= 1, index <= matches.count else {
+                throw APVTError(.usage, "\(selector) matches \(matches.count) node\(matches.count == 1 ? "" : "s"); there is no number \(index)")
+            }
+            entry = matches[index - 1]
+        } else if matches.count == 1 {
+            entry = matches[0]
+        } else if matches.isEmpty {
+            throw APVTError(.usage, "no node matches \(selector)", fix: ["apvt query \(selector.isRef ? "type:Button" : "text:<part of its text>")   # find it", "apvt tree"])
+        } else {
+            // Many matches: when one is a control (or inside one), that is the one meant.
+            let controls = matches.filter { $0.node.role == .control }
+            if controls.count == 1 {
+                entry = controls[0]
+            } else {
+                throw APVTError(.usage, "\(selector) matches \(matches.count) nodes; say which",
+                                fix: matches.prefix(6).map { "apvt tap @\($0.ref)   # \(Describe.node($0)) \(Describe.frame($0.frame))" } + ["or --index <n>"])
+            }
+        }
+        let bounds = s.snapshot.screen.bounds
+        guard let visible = entry.visibleFrame.flatMap({ $0.intersection(bounds) }), visible.width >= 1, visible.height >= 1, !entry.hidden else {
+            throw APVTError(.usage, "\(Describe.node(entry)) \(Describe.frame(entry.frame)) is not visible on the \(s.snapshot.surfaceName)",
+                            why: entry.hidden ? "it is hidden" : "it is outside the \(s.snapshot.surfaceName) or clipped away",
+                            fix: ["scroll it into view first (a swipe in the simulator, or a smaller --index)", "apvt query @\(entry.ref)"])
+        }
+        let x = visible.x + visible.width / 2, y = visible.y + visible.height / 2
+        var request = AgentRequest(cmd: "tap", window: target.window)
+        request.x = x
+        request.y = y
+        if fallback { request.method = "fallback" }
+        let data: Data
+        do {
+            data = try connection.platform.rawRequest(request, to: connection.agent)
+        } catch var error as APVTError {
+            if error.message.contains("unknown cmd") {
+                error.message = "\(connection.agent.title) runs an agent from before apvt tap"
+                error.fix = [connection.platform.rebuildAdvice]
+            }
+            throw error
+        }
+        guard let response = try? JSONDecoder().decode(AgentTapResponse.self, from: data) else {
+            if !connection.platform.ping(connection.agent, timeout: 2) {
+                throw APVTError(.agent, "\(connection.agent.title) stopped answering after the tap",
+                                why: "the app most likely crashed in the code the tap ran", fix: ["apvt crash   # what happened"])
+            }
+            throw APVTError(.agent, "\(connection.agent.title): the agent did not tap", why: String(decoding: data.prefix(300), as: UTF8.self))
+        }
+        guard response.ok else {
+            throw APVTError(.agent, "\(connection.agent.title): \(response.error ?? "the tap failed")", why: response.hit.map { "under the point: \($0)" },
+                            fix: fallback ? [] : ["apvt tap \(selector) --fallback   # without a synthesized touch"])
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+        var settledAfter: Double?
+        if connection.platform.ping(connection.agent, timeout: 3) {
+            if let settled = try? settled(connection, window: target.window, timeout: 5), settled.settled { settledAfter = settled.seconds }
+        } else {
+            throw APVTError(.agent, "\(connection.agent.title) stopped answering after the tap on \(Describe.node(entry))",
+                            why: "the app most likely crashed in the code the tap ran", fix: ["apvt crash   # what happened"])
+        }
+        var report = TapReport(node: Describe.node(entry), x: x, y: y, method: response.method ?? "?", hit: response.hit, settledAfter: settledAfter)
+        report.covered = Self.covered(identifier: entry.node.identifier, hit: response.hit)
+        return report
+    }
+}

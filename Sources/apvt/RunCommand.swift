@@ -1,0 +1,131 @@
+import APVTCore
+import APVTModel
+import ArgumentParser
+import Foundation
+
+struct Run: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Build the app with xcodebuild and launch it with the agent: one step after changing code.",
+        discussion: """
+        Finds the .xcworkspace or .xcodeproj in the current folder, its app scheme and the \
+        destination (the booted simulator, or this Mac), builds, and runs apvt launch on the \
+        built .app. A failed build prints only its error lines (file:line: error: …), not the log.
+          apvt run                          build and launch, the scheme and platform found
+          apvt run --scheme MyApp -- -screen profile
+          apvt run --platform macos         when the scheme builds for both
+          apvt run --no-launch              build only
+        Uses Xcode's DerivedData, so builds are as incremental as in Xcode.
+        """
+    )
+
+    @Option(help: ArgumentHelp("The project.", valueName: "App.xcodeproj"))
+    var project: String?
+    @Option(help: ArgumentHelp("The workspace.", valueName: "App.xcworkspace"))
+    var workspace: String?
+    @Option(help: "The scheme. Default: the only one, or the one named like the project.")
+    var scheme: String?
+    @Option(help: "The build configuration.")
+    var configuration = "Debug"
+    @Option(help: ArgumentHelp("ios-simulator or macos. Default: what the scheme builds for.", valueName: "platform"))
+    var platform: String?
+    @Option(help: "Simulator name or UDID. Default: the only booted simulator.")
+    var device: String?
+    @Option(help: ArgumentHelp("Give up when the agent has not answered after this many seconds.", valueName: "seconds"))
+    var wait: Double = 15
+    @Flag(help: "Build only.")
+    var noLaunch = false
+    @Flag(help: "List the build's warnings.")
+    var warnings = false
+    @Argument(parsing: .postTerminator, help: ArgumentHelp("Arguments for the app, after --.", valueName: "app-argument"))
+    var arguments: [String] = []
+    @OptionGroup var output: JSONFlag
+
+    func run() throws {
+        try apvt.run(json: output.json) {
+            if let platform, ![Snapshot.iOSSimulator, Snapshot.macOS].contains(platform) {
+                throw APVTError(.usage, "--platform \(platform): ios-simulator or macos")
+            }
+            let options = BuildOptions(project: project, workspace: workspace, scheme: scheme, configuration: configuration,
+                                       platform: platform, device: device, directory: FileManager.default.currentDirectoryPath)
+            let report: BuildReport
+            do {
+                report = try XcodeBuild.build(options)
+            } catch let failure as BuildFailure {
+                if output.json {
+                    printJSON(["error": "build failed", "scheme": failure.scheme, "errors": failure.errors, "log": failure.tail] as [String: Any])
+                    return 1
+                }
+                print("build failed (scheme \(failure.scheme)): \(failure.errors.isEmpty ? "no error lines; the end of the log:" : "\(failure.errors.count) error\(failure.errors.count == 1 ? "" : "s")")")
+                (failure.errors.prefix(30) + failure.tail).forEach { print($0) }
+                if failure.errors.count > 30 { print("… \(failure.errors.count - 30) more") }
+                return 1
+            }
+            var text = "built \(report.scheme) (\(report.configuration)) for \(report.destination) in \(String(format: "%.1f", report.seconds))s"
+            if !report.warnings.isEmpty { text += ", \(report.warnings.count) warning\(report.warnings.count == 1 ? "" : "s")" + (warnings ? ":" : " (--warnings lists them)") }
+            if !output.json {
+                print(text)
+                if warnings { report.warnings.forEach { print($0) } }
+            }
+            if noLaunch {
+                if output.json { printJSON(report) } else { print("app: \(report.app)") }
+                return 0
+            }
+            let launch = try Session.launch(LaunchOptions(app: report.app, device: report.deviceUDID, arguments: arguments, wait: wait),
+                                            platform: report.platform)
+            if output.json {
+                printJSON(RunReport(build: report, launch: launch))
+                return 0
+            }
+            print("launched \(launch.agent.title) · \(launch.agent.place); its agent answers")
+            print("next: apvt inspect   # then fix, apvt run again, apvt verify --baseline <saved.json>")
+            return 0
+        }
+    }
+}
+
+struct RunReport: Encodable {
+    var build: BuildReport
+    var launch: LaunchReport
+}
+
+struct Tap: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Tap (macOS: click) a node: a button, a row, a link, a text field — then wait for the screen to settle.",
+        discussion: """
+        Selectors as in apvt query: @12, #reload, text:Settings, type:Button,text:Save. The \
+        middle of the node's visible part is tapped. iOS: a synthesized touch, as a finger's \
+        (SwiftUI buttons and gestures, UIKit controls, list rows); macOS: a mouse click posted \
+        to the app's own event queue. No Accessibility permission, no simulator window needed.
+          apvt tap '#reload' && apvt net --after 2
+          apvt tap text:Settings && apvt inspect
+        """
+    )
+
+    @Argument(help: "What to tap: @12, #identifier, text:Sub, type:Button,text:Save.")
+    var selector: String
+    @Option(help: ArgumentHelp("When the selector matches several nodes: the n-th (from 1).", valueName: "n"))
+    var index: Int?
+    @Flag(help: "Do not synthesize a touch or click: a control's actions, a row's selection, or accessibility activation.")
+    var fallback = false
+    @OptionGroup var target: TargetOptions
+    @OptionGroup var output: JSONFlag
+
+    func run() throws {
+        try apvt.run(json: output.json) {
+            let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback)
+            if output.json { printJSON(report); return 0 }
+            var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) with a \(report.method)"
+            if let hit = report.hit { line += " (under it: \(hit))" }
+            print(line)
+            if report.covered, let hit = report.hit {
+                print("warning: the tap landed on \(hit), which covers the node there: it got the tap · apvt inspect shows the overlap")
+            }
+            if let after = report.settledAfter {
+                print("the screen settled \(String(format: "%.1f", after))s later · next: apvt inspect · apvt net --after <id> · apvt logs --since 10s")
+            } else {
+                print("the screen had not settled 5s later (loading, or animating) · next: apvt inspect --settle")
+            }
+            return 0
+        }
+    }
+}
