@@ -121,6 +121,8 @@ public struct Issue: Codable, Sendable {
     public var related: [Int]
     public var message: String
     public var frame: Rect?
+    /// `--source`: the lines of the app's code it probably comes from.
+    public var sources: [SourceHint]?
 
     public init(rule: Rule, severity: Severity, ref: Int?, related: [Int] = [], message: String, frame: Rect?) {
         self.rule = rule

@@ -20,6 +20,14 @@ public struct InspectReport: Codable, Sendable {
     public var issues: [Issue]
     public var notes: [String]
     public var hints: [String: String]
+    /// Each issue node's ancestors, for folding offscreen elements under their container.
+    private var ancestors: [Int: Set<Int>] = [:]
+    /// Fewer offscreen elements than this under one container are listed one per line.
+    private let foldThreshold = 4
+
+    private enum CodingKeys: String, CodingKey {
+        case platform, app, device, screen, window, otherWindows, summary, issues, notes, hints
+    }
 
     public init(_ s: IndexedSnapshot, issues: [Issue]) {
         platform = s.snapshot.platform
@@ -41,6 +49,9 @@ public struct InspectReport: Codable, Sendable {
         var hints: [String: String] = [:]
         for issue in issues { hints[issue.rule.rawValue] = issue.rule.hint(for: s.snapshot.platform) }
         self.hints = hints
+        for issue in issues where issue.rule == .offscreen {
+            if let ref = issue.ref, let e = s.entry(ref) { ancestors[ref] = Set(e.ancestors) }
+        }
     }
 
     public static func header(_ s: Snapshot) -> String {
@@ -85,13 +96,30 @@ public struct InspectReport: Codable, Sendable {
             lines.append("no issues found (\(summary.nodes) nodes checked)")
         } else {
             lines.append("\(summary.errors) error\(summary.errors == 1 ? "" : "s"), \(summary.warnings) warning\(summary.warnings == 1 ? "" : "s"):")
-            let shown = limit.map { Array(issues.prefix($0)) } ?? issues
+            // Elements a too-wide container pushed off the edge are one finding: listed on one
+            // line under it (`--rule offscreen` lists each), not one line apiece.
+            var folded: [Int: [Issue]] = [:]
+            var foldedRefs = Set<Int>()
+            for wide in issues where wide.rule == .widerThanScreen {
+                guard let container = wide.ref else { continue }
+                let inside = issues.filter { $0.rule == .offscreen && ($0.ref.map { ancestors[$0]?.contains(container) ?? false } ?? false) }
+                guard inside.count >= foldThreshold else { continue }
+                folded[container] = inside
+                inside.compactMap(\.ref).forEach { foldedRefs.insert($0) }
+            }
+            let listed = issues.filter { !($0.rule == .offscreen && $0.ref.map(foldedRefs.contains) == true) }
+            let shown = limit.map { Array(listed.prefix($0)) } ?? listed
             for issue in shown {
                 let tag = issue.severity == .error ? "E" : "W"
                 lines.append("\(tag) \(issue.rule.rawValue): \(issue.message)")
+                lines += SourceHint.lines(issue.sources)
+                if issue.rule == .widerThanScreen, let ref = issue.ref, let inside = folded[ref] {
+                    let names = inside.prefix(6).map { $0.message.components(separatedBy: " (").first ?? "" }
+                    lines.append("E offscreen: \(inside.count) elements inside @\(ref) are cut off by the edge: \(names.joined(separator: ", "))\(inside.count > 6 ? ", …" : "") (--rule offscreen lists each)")
+                }
             }
-            if shown.count < total {
-                lines.append("… \(total - shown.count) more (--limit 0 shows all, --rule <name> filters)")
+            if shown.count < listed.count {
+                lines.append("… \(listed.count - shown.count) more (--limit 0 shows all, --rule <name> filters)")
             }
         }
         if !notes.isEmpty {

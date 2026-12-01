@@ -10,7 +10,7 @@ ls $B/templates/$PLAT/*.xcodeproj >/dev/null 2>&1 || (cd $B/templates/$PLAT && x
 cp -R $B/templates/$PLAT $DIR
 read A N < $B/sims.txt
 if [[ $PLAT == ios* ]]; then
-  if [[ $COND == apvt ]]; then UDID=$A; else UDID=$N; fi
+  if [[ $COND == apvt* ]]; then UDID=$A; else UDID=$N; fi
   BUNDLE=dev.bench.shop
   if [[ $PLAT == ios ]]; then SCREEN=checkout
   PROMPT="You are working on ShopApp, a SwiftUI iOS app in the current directory.
@@ -33,7 +33,7 @@ Environment:
 - Install: xcrun simctl install $UDID ./build/Build/Products/Debug-iphonesimulator/ShopApp.app
 - Open the $SCREEN screen: xcrun simctl terminate $UDID $BUNDLE; xcrun simctl launch $UDID $BUNDLE -screen $SCREEN
 - Screenshot: xcrun simctl io $UDID screenshot shot.png (view it with the Read tool)"
-  if [[ $COND == apvt ]]; then PROMPT+="
+  if [[ $COND == apvt* ]]; then PROMPT+="
 - The apvt command line is installed and already set up on this simulator. It shows the running app's live view tree, frames and layout issues: apvt inspect --device $UDID, apvt query @N, apvt tree, apvt screenshot file.png, apvt rules, apvt --help."; fi
 else
   BUNDLE=dev.bench.notesync.$COND
@@ -48,7 +48,7 @@ Environment:
 - Build: xcodebuild -project NoteSync.xcodeproj -scheme NoteSync -destination 'platform=macOS,arch=arm64' -derivedDataPath ./build build -quiet
 - The app: ./build/Build/Products/Debug/NoteSync.app (quit a running copy before relaunching: pkill -f '$DIR/build')
 - Screenshots: screencapture -x (e.g. -l <windowID> or -R x,y,w,h); view them with the Read tool."
-  if [[ $COND == apvt ]]; then PROMPT+="
+  if [[ $COND == apvt* ]]; then PROMPT+="
 - The apvt command line is installed. It launches the app with an agent and shows the live view tree, frames and layout issues of its key window: apvt launch ./build/Build/Products/Debug/NoteSync.app, apvt inspect --app $BUNDLE, apvt query @N, apvt tree, apvt screenshot file.png, apvt rules, apvt --help."; fi
 fi
 PROMPT+="
@@ -57,6 +57,8 @@ Verify your fixes in the running app before you finish. End with a short list: e
 print -r -- "$PROMPT" > $B/results/$NAME.prompt.txt
 EXTRA_PATH=""
 [[ $COND == noapvt ]] && EXTRA_PATH="$B/noapvt-bin:"
+# apvt2: the apvt built from this checkout (swift build -c release; cp .build/release/apvt newapvt-bin/)
+[[ $COND == apvt2 ]] && EXTRA_PATH="$B/newapvt-bin:"
 cd $DIR; pkill -x NoteSync
 START=$(date +%s)
 PATH="$EXTRA_PATH$PATH" claude -p "$PROMPT" --model sonnet \

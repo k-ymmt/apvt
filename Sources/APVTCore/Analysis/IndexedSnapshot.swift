@@ -29,6 +29,8 @@ public struct IndexedSnapshot: Sendable {
         public var `internal`: Bool
         /// The nearest ancestor that is a control (a text inside a button is the button's).
         public var controlAncestor: Int?
+        /// A scrolling ancestor's content is wider than it is: this node can be scrolled to sideways.
+        public var sidewaysScroll: Bool = false
 
         public var frame: Rect { node.frame }
         public var isAppContent: Bool { !system && !`internal` && !hidden }
@@ -54,7 +56,7 @@ public struct IndexedSnapshot: Sendable {
         let screen = snapshot.screen.bounds
 
         func visit(_ node: inout Node, parent: Int?, ancestors: [Int], clip: Rect?, clipper: Int?, scroll: Int?, viewport: Rect?,
-                   hidden: Bool, system: Bool, internalFlag: Bool, control: Int?) {
+                   hidden: Bool, system: Bool, internalFlag: Bool, control: Int?, sideways: Bool) {
             counter += 1
             let ref = counter
             node.ref = ref
@@ -65,7 +67,7 @@ public struct IndexedSnapshot: Sendable {
             let isInternal = node.has("internal") || (internalFlag && node.source.isNative)
             var entry = Entry(ref: ref, node: node, parent: parent, ancestors: ancestors, depth: ancestors.count,
                               childRefs: [], clipRect: clip, clipper: clipper, scrollAncestor: scroll, viewport: viewport, hidden: isHidden,
-                              system: isSystem, internal: isInternal, controlAncestor: control)
+                              system: isSystem, internal: isInternal, controlAncestor: control, sidewaysScroll: sideways)
             entry.node.children = []
             let index = entries.count
             entries.append(entry)
@@ -85,15 +87,16 @@ public struct IndexedSnapshot: Sendable {
                 childClipper = ref
             }
             let childControl = node.role == .control ? ref : control
+            let childSideways = sideways || node.scroll.map { $0.contentWidth > node.frame.width + 0.5 } ?? false
             for i in node.children.indices {
                 visit(&node.children[i], parent: ref, ancestors: ancestors + [ref], clip: childClip, clipper: childClipper,
-                      scroll: childScroll, viewport: childViewport, hidden: isHidden, system: isSystem, internalFlag: isInternal, control: childControl)
+                      scroll: childScroll, viewport: childViewport, hidden: isHidden, system: isSystem, internalFlag: isInternal, control: childControl, sideways: childSideways)
             }
             entries[index].node.ref = ref
         }
         for i in numbered.windows.indices {
             visit(&numbered.windows[i], parent: nil, ancestors: [], clip: nil, clipper: nil, scroll: nil, viewport: nil,
-                  hidden: false, system: false, internalFlag: false, control: nil)
+                  hidden: false, system: false, internalFlag: false, control: nil, sideways: false)
         }
         self.snapshot = numbered
         self.entries = entries

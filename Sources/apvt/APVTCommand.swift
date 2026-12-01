@@ -9,6 +9,35 @@ struct APVT: ParsableCommand {
         commandName: "apvt",
         abstract: "See what your views really look like: layout issues, the view tree and frames of a running iOS Simulator or macOS app.",
         discussion: """
+        QUICK START
+          apvt launch <App.app|bundle-id> [-- args]  start the app with the agent
+          apvt inspect --source . --save before.json issues: @N nodes, frames,
+                                                     fixes, likely source lines
+          … fix the code, rebuild, apvt launch <app> again …
+          apvt verify --baseline before.json --source .
+                                                     fixed / still there / new
+          apvt query @N           one node: ancestors, text metrics, issues
+          apvt screenshot f.png   issues outlined, when you need to look
+
+        inspect already says how to fix what it finds; `apvt rules` is the full \
+        list, not a step. Frames are points (x,y wxh) from the top-left of the \
+        screen (macOS: the window). Exit codes: 0 ok, 1 error found, 2 usage, \
+        3 environment or app.
+        More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
+        (SKILL.md for coding agents) · apvt <command> --help
+        """,
+        version: "0.4.0",
+        subcommands: [Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
+                      Screenshot.self, TypeText.self, Rules.self, Guide.self, Skill.self, Debug.self]
+    )
+}
+
+// MARK: - guide / skill
+
+struct Guide: ParsableCommand {
+    static let configuration = CommandConfiguration(abstract: "The full workflow: launching, selectors, frames, Xcode launches, exit codes.")
+
+    static let text = """
         apvt reads the live UI of an app in the iOS Simulator or of a macOS app — UIKit, AppKit \
         and SwiftUI views alike, with frames in points — and reports layout mistakes: content \
         past the screen's or window's edge, truncated or squeezed text, overlaps, clipping, the \
@@ -42,11 +71,74 @@ struct APVT: ParsableCommand {
         2 usage, 3 environment or app. Every command takes --json.
         After launching an app some other way, add --wait 10 so apvt waits for it.
         `apvt rules` lists what inspect checks and how to fix each.
-        """,
-        version: "0.3.0",
-        subcommands: [Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, TypeText.self, Rules.self, Debug.self]
+        """
+
+    func run() throws { print(Self.text) }
+}
+
+struct Skill: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Print a SKILL.md that teaches a coding agent (Claude Code and others) to use apvt, or install it.",
+        discussion: """
+        apvt skill                 prints it
+        apvt skill --install       writes .claude/skills/apvt/SKILL.md under the current folder
+        apvt skill --install DIR   writes DIR/.claude/skills/apvt/SKILL.md
+        """
     )
+
+    @Flag(help: "Write the file instead of printing it.")
+    var install = false
+    @Argument(help: ArgumentHelp("With --install: the project folder (default: the current one).", valueName: "dir"))
+    var dir: String?
+
+    static let markdown = """
+    ---
+    name: apvt
+    description: See and fix layout bugs of a running iOS Simulator or macOS app (cut off, truncated, overlapping, clipped, too small, broken Auto Layout) with the apvt command line. Use when a SwiftUI, UIKit or AppKit screen looks wrong, after changing UI code, or when asked to check a screen.
+    ---
+
+    # apvt
+
+    apvt reads the live view tree of the app (frames in points) and reports layout mistakes as
+    `@N` nodes, with how to fix each and, with `--source`, the code lines they probably come from.
+
+    ## Loop
+
+    1. `apvt launch <App.app | bundle-id> [-- app args]` — starts the app with the agent; a
+       simulator .app is installed first. Navigate to the screen with launch arguments or taps.
+    2. `apvt inspect --source . --save before.json` — the issues. Read the `src` lines it prints
+       first: they are where to change the code. Do not run `apvt rules`; inspect already says
+       how to fix what it found.
+    3. Fix the code, rebuild, `apvt launch` again.
+    4. `apvt verify --baseline before.json --source .` — fixed / still there / new, and where
+       the old nodes are now. Repeat 2–4 until it says `no issues left`.
+
+    ## When you need more
+
+    - `apvt query @N` — one node: ancestors, modifiers, text metrics.
+    - `apvt tree --root @N` — a subtree with frames (the whole tree is long).
+    - `apvt screenshot shot.png` — the screen with issues outlined, if you need to look.
+    - `apvt assert '#id' --visible --inside screen --min-width 44` — check an intent.
+    - Several simulators or apps: add `--device <udid>` / `--app <bundle-id>`.
+
+    ## What it does not check
+
+    Contrast, colors, Dynamic Type sizes other than the current one, other screens, logic.
+    `no issues found` means none of its rules fired on this screen, nothing more.
+    """
+
+    func run() throws {
+        guard install else { print(Self.markdown); return }
+        let root = URL(fileURLWithPath: dir ?? FileManager.default.currentDirectoryPath)
+        let folder = root.appending(path: ".claude/skills/apvt")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Self.markdown.write(to: folder.appending(path: "SKILL.md"), atomically: true, encoding: .utf8)
+        } catch {
+            throw APVTError(.io, "could not write \(folder.path)/SKILL.md", why: error.localizedDescription)
+        }
+        print("wrote \(folder.path)/SKILL.md")
+    }
 }
 
 // MARK: - Shared options
@@ -388,6 +480,7 @@ struct Inspect: ParsableCommand {
     var save: String?
     @Option(help: ArgumentHelp("Also write a screenshot with the issues outlined.", valueName: "file.png"))
     var annotate: String?
+    @OptionGroup var source: SourceOption
     @OptionGroup var output: JSONFlag
 
     func run() throws {
@@ -396,7 +489,7 @@ struct Inspect: ParsableCommand {
             var analyzer = Analyzer()
             analyzer.rules = try parseRules(rules, platform: s.snapshot.platform)
             analyzer.minimumTarget = minTarget
-            let issues = analyzer.analyze(s)
+            let issues = try source.annotate(analyzer.analyze(s), in: s)
             if let save { try Session.save(s.snapshot, to: save) }
             if let annotate {
                 guard let connection else { throw APVTError(.usage, "--annotate needs a running app, not --snapshot") }
@@ -410,12 +503,82 @@ struct Inspect: ParsableCommand {
                 print(report.text(limit: limit == 0 ? nil : limit))
                 if let annotate { print("annotated screenshot: \(annotate)") }
             }
-            switch failOn {
-            case "never": return 0
-            case "warning": return issues.isEmpty ? 0 : 1
-            case "error": return issues.contains { $0.severity == .error } ? 1 : 0
-            default: throw APVTError(.usage, "--fail-on takes error, warning or never")
+            return try exitStatus(failOn: failOn, issues)
+        }
+    }
+}
+
+func exitStatus(failOn: String, _ issues: [Issue]) throws -> Int32 {
+    switch failOn {
+    case "never": return 0
+    case "warning": return issues.isEmpty ? 0 : 1
+    case "error": return issues.contains { $0.severity == .error } ? 1 : 0
+    default: throw APVTError(.usage, "--fail-on takes error, warning or never")
+    }
+}
+
+struct SourceOption: ParsableArguments {
+    @Option(help: ArgumentHelp("The app's source folder: each issue names the lines it probably comes from (identifier and text literals, modifiers, constraints). Default: $APVT_SOURCE.", valueName: "dir"))
+    var source: String?
+
+    func annotate(_ issues: [Issue], in s: IndexedSnapshot) throws -> [Issue] {
+        guard let dir = source ?? ProcessInfo.processInfo.environment["APVT_SOURCE"], !dir.isEmpty else { return issues }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: dir, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw APVTError(.usage, "--source \(dir) is not a folder", fix: ["--source .   # the folder with the app's .swift files"])
+        }
+        return SourceIndex(root: dir).annotate(issues, in: s)
+    }
+}
+
+// MARK: - verify
+
+struct Verify: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "After a fix: compare the app now with a snapshot saved before it — fixed, still there, new.",
+        discussion: """
+        Save a snapshot before you change the code, then verify after rebuilding and relaunching:
+          apvt inspect --save before.json
+          … fix, rebuild, apvt launch …
+          apvt verify --baseline before.json
+        Issues and nodes are matched by type, identifier and text (@N numbers change between \
+        snapshots). Prints each fixed, remaining and new issue, and where the nodes of the old \
+        issues are now, so no before/after screenshot is needed. Exits 1 when errors are left \
+        (--fail-on).
+        """
+    )
+
+    @OptionGroup var target: TargetOptions
+    @Option(help: ArgumentHelp("The snapshot from before the fix (apvt inspect --save).", valueName: "file.json"))
+    var baseline: String
+    @Option(name: .customLong("rule"), help: ArgumentHelp("Only these rules (repeatable or comma-separated).", valueName: "name"))
+    var rules: [String] = []
+    @Option(help: "Show at most this many lines per group (0 = all).")
+    var limit: Int = 40
+    @Option(help: ArgumentHelp("Exit 1 when an issue of this severity (or worse) is left: error, warning, never.", valueName: "severity"))
+    var failOn: String = "error"
+    @Option(help: ArgumentHelp("Also save the current snapshot (the baseline of the next fix).", valueName: "file.json"))
+    var save: String?
+    @OptionGroup var source: SourceOption
+    @OptionGroup var output: JSONFlag
+
+    func run() throws {
+        try apvt.run(json: output.json) {
+            let (before, _) = try Session.snapshot(Target(device: nil, app: nil, snapshotFile: baseline))
+            let (after, _) = try Session.snapshot(target.target)
+            if let save { try Session.save(after.snapshot, to: save) }
+            var analyzer = Analyzer(for: after.snapshot)
+            if !rules.isEmpty { analyzer.rules = try parseRules(rules, platform: after.snapshot.platform) }
+            let oldIssues = analyzer.analyze(before)
+            let newIssues = try source.annotate(analyzer.analyze(after), in: after)
+            let report = VerifyReport(before: before, beforeIssues: oldIssues, after: after, afterIssues: newIssues)
+            if output.json {
+                printJSON(report)
+            } else {
+                print(InspectReport.header(after.snapshot))
+                print(report.text(limit: limit == 0 ? nil : limit))
             }
+            return try exitStatus(failOn: failOn, newIssues)
         }
     }
 }

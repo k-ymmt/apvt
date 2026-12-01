@@ -74,6 +74,43 @@ apvt rules                 # what inspect checks and how to fix each
 apvt type "Buy eggs" --submit   # type into the focused text field (tap it first)
 apvt launch-env            # env vars that make an Xcode-launched app load the agent
 apvt status                # simulators, and the apps (simulator and macOS) that have the agent
+apvt guide                 # the long help: every command and how they fit together
+apvt skill --install       # write .claude/skills/apvt/SKILL.md for Claude Code
+```
+
+### The fix loop
+
+```bash
+apvt inspect --source . --save before.json   # issues, each with the source lines to change
+# edit the code, rebuild, relaunch
+apvt verify --baseline before.json --source .
+```
+
+`--source <dir>` (or `$APVT_SOURCE`) searches the app's `.swift` files and prints, under each
+issue, the lines likely to cause it: the SwiftUI modifiers near the view's identifier or text
+(`.frame(width: 170)`, `.fixedSize()`, `.offset(...)`), or a UIKit / AppKit view's fixed
+constraints, `numberOfLines`, `clipsToBounds`. They are guesses from the text of the code:
+
+```
+E truncated: @77 Text #delivery-date "Arrives Tuesday, December 8 – Thursday,…" (42.7,481 164x15.7) needs 336pt on one line but has 164pt: about 49% of it is shown
+    src Sources/CheckoutView.swift:94  .frame(width: 170, alignment: .leading)  — .frame on @77 Text #delivery-date "Arrives Tuesday, December 8 – Thursday,…"
+    src Sources/CheckoutView.swift:95  .accessibilityIdentifier("delivery-date")  — identifier "delivery-date"
+```
+
+`apvt verify` compares the screen now with a snapshot saved by `inspect --save`: which issues
+were fixed, which are still there, which are new, and how the nodes of the old issues changed
+size. `@N` numbers change between snapshots, so issues are matched by the node's type,
+identifier and text. It exits 1 while errors remain (`--fail-on`), like `inspect`.
+
+```
+fixed 35, still there 0, new 0
+✓ fixed wider-than-screen ×1: @14 .frame
+✓ fixed offscreen ×27: @21 RoundedRectangle, @34 Text "$34.50", @36 Button, …
+✓ fixed truncated ×2: @77 Text #delivery-date "Arrives Tuesday, December 8 – Thursday,…", …
+nodes of the old issues now (5 resized, 12 only moved):
+  @33 Text "$34.50" (401,132 13.7x98) → (335.7,132 50.3x18)
+  …
+result: no issues left
 ```
 
 `apvt launch` terminates a running instance first, so the app always starts with the current
@@ -141,8 +178,8 @@ that fixes it.
 
 | rule | finds |
 |---|---|
-| `offscreen` | content cut off by, or beyond, the screen edge — the window's on macOS (not inside a scroll view) |
-| `wider-than-screen` | a container wider than the screen (macOS: the window), with the fixed-size children that pushed it |
+| `offscreen` | content cut off by, or beyond, the screen edge — the window's on macOS; inside a vertical scroll view only the left and right edges count. Four or more under one too-wide container are printed as one line (`--rule offscreen` lists each) |
+| `wider-than-screen` | a container wider than the screen (macOS: the window), with the fixed-size children that pushed it; also content inside a vertical `ScrollView` pushed wider than it (not a horizontal scroll view's content) |
 | `clipped` | content hidden by an ancestor that clips (`clipsToBounds`, `.clipped()`) |
 | `truncated` | text that needs more room than its frame (measured with its font) |
 | `squeezed` | text narrower than its longest word, controls collapsed to zero |

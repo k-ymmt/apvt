@@ -9,7 +9,7 @@ if [[ $NAME == ios* ]]; then
   apvt inspect --device $A --app dev.bench.shop --wait 15 --fail-on never > $OUT.txt 2>&1
   xcrun simctl io $A screenshot $OUT.png >/dev/null 2>&1
 else
-  BUNDLE=$(grep -m1 -o 'dev.bench.notesync[.a-z]*' $DIR/NoteSync.xcodeproj/project.pbxproj)
+  BUNDLE=$(grep -m1 -o 'dev.bench.notesync[.a-z0-9]*' $DIR/NoteSync.xcodeproj/project.pbxproj)
   xcodebuild -project $DIR/NoteSync.xcodeproj -scheme NoteSync -destination 'platform=macOS,arch=arm64' -derivedDataPath $B/gradebuild/$NAME build -quiet 2>&1 | grep -E "error:"
   pkill -f "$DIR/build"; pkill -f "gradebuild/$NAME"
   apvt launch $B/gradebuild/$NAME/Build/Products/Debug/NoteSync.app >/dev/null 2>&1

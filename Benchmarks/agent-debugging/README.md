@@ -4,6 +4,23 @@ Measures how long, and how many tokens, a Claude Code agent (`claude -p`) needs 
 planted layout bugs with and without apvt. Results of the first run (2026-12-01, Sonnet 5.5,
 3 trials per task and condition): `results/metrics.json`; the prompts used: `results/*-1.prompt.txt`.
 
+## Results
+
+Means of 3 trials per cell, Sonnet 5.5, same prompts. `apvt` is 0.3.0; `apvt2` is 0.4.0 (short
+`--help`, `apvt verify --baseline`, `--source`, scroll-view overflow), run against a second set of
+no-apvt trials (`noapvt` 4-6). Every run fixed every planted bug; two no-apvt mac runs (2, 5)
+left two `ambiguous-layout` warnings.
+
+| task | condition | wall s | tokens | cost $ | turns |
+|---|---|---|---|---|---|
+| ios (SwiftUI) | apvt 0.3 / apvt 0.4 / no apvt (1-3) / no apvt (4-6) | 112 / 100 / 90 / 114 | 433k / 466k / 441k / 518k | 0.32 / 0.27 / 0.29 / 0.27 | 18 / 16 / 19 / 18 |
+| ios2 (UIKit) | same | 84 / 77 / 163 / 176 | 370k / 419k / 892k / 748k | 0.23 / 0.23 / 0.44 / 0.42 | 18 / 14 / 28 / 24 |
+| mac (AppKit) | same | 71 / 75 / 102 / 102 | 372k / 380k / 664k / 664k | 0.19 / 0.20 / 0.25 / 0.26 | 10 / 13 / 19 / 18 |
+
+All 9 apvt 0.4 runs used `apvt verify` and `--source`, learned from `apvt --help` alone (the
+prompt does not mention them). Against 0.3 they took fewer turns on iOS but about as long and as
+many tokens: with 3 trials, differences under ~20% are within run-to-run noise.
+
 ## Tasks (`templates/`)
 
 | task | app | planted bugs | prompt |
@@ -19,8 +36,9 @@ planted layout bugs with and without apvt. Results of the first run (2026-12-01,
 A=$(xcrun simctl create bench-apvt com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2)
 N=$(xcrun simctl create bench-noapvt com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2)
 echo "$A $N" > sims.txt; xcrun simctl boot $A; xcrun simctl boot $N; apvt setup --device $A
-./run.sh ios apvt 1          # one trial: <ios|ios2|mac> <apvt|noapvt> <trial>
+./run.sh ios apvt 1          # one trial: <ios|ios2|mac> <apvt|apvt2|noapvt> <trial>
 ./batch.sh                   # every pair (edit the trial numbers inside)
+./batch2.sh                  # apvt2 (newapvt-bin/apvt, built from this checkout) against noapvt 4-6
 python3 metrics.py           # time, turns, tokens, cost, tool calls per run
 ./grade.sh ios-apvt-1        # rebuilds the run's code, apvt inspect + screenshot + diff into results/
 ```

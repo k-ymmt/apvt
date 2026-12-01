@@ -74,11 +74,15 @@ public struct Analyzer: Sendable {
         var issues: [Issue] = []
         var flagged = Set<Int>()
         let bounds = screen.bounds
-        for e in content where e.scrollAncestor == nil && !e.frame.isEmpty {
-            if bounds.contains(e.frame, tolerance: 0.5) { continue }
+        for e in content where !e.frame.isEmpty {
+            // Inside a scroll view, only a side it cannot scroll to cuts content off: left and
+            // right of one that scrolls up and down only.
+            let scrolled = e.scrollAncestor != nil
+            if scrolled, scrollsSideways(e) { continue }
+            if scrolled ? fitsHorizontally(e.frame, bounds) : bounds.contains(e.frame, tolerance: 0.5) { continue }
             if let control = e.controlAncestor, flagged.contains(control) { continue }
             flagged.insert(e.ref)
-            guard bounds.intersection(e.frame) != nil else {
+            guard scrolled || bounds.intersection(e.frame) != nil else {
                 issues.append(Issue(rule: .offscreen, severity: .warning, ref: e.ref,
                                     message: "\(Describe.node(e)) \(Describe.frame(e.frame)) is entirely outside the \(Describe.number(screen.width))x\(Describe.number(screen.height))pt \(surface)",
                                     frame: e.frame))
@@ -87,8 +91,8 @@ public struct Analyzer: Sendable {
             var edges: [String] = []
             if e.frame.minX < -0.5 { edges.append("\(Describe.number(-e.frame.minX))pt past the left edge") }
             if e.frame.maxX > bounds.maxX + 0.5 { edges.append("\(Describe.number(e.frame.maxX - bounds.maxX))pt past the right edge") }
-            if e.frame.minY < -0.5 { edges.append("\(Describe.number(-e.frame.minY))pt past the top edge") }
-            if e.frame.maxY > bounds.maxY + 0.5 { edges.append("\(Describe.number(e.frame.maxY - bounds.maxY))pt past the bottom edge") }
+            if !scrolled, e.frame.minY < -0.5 { edges.append("\(Describe.number(-e.frame.minY))pt past the top edge") }
+            if !scrolled, e.frame.maxY > bounds.maxY + 0.5 { edges.append("\(Describe.number(e.frame.maxY - bounds.maxY))pt past the bottom edge") }
             issues.append(Issue(rule: .offscreen, severity: .error, ref: e.ref,
                                 message: "\(Describe.node(e)) \(Describe.frame(e.frame)) is cut off: \(edges.joined(separator: ", "))",
                                 frame: e.frame))
@@ -99,12 +103,17 @@ public struct Analyzer: Sendable {
     private func widerThanScreen(_ s: IndexedSnapshot, _ screen: ScreenInfo, _ surface: String) -> [Issue] {
         var issues: [Issue] = []
         var reported = Set<Int>()
-        for e in s.entries where e.isAppContent && e.scrollAncestor == nil && e.node.role != .window {
+        // Content in a scroll view that scrolls up and down only is judged by its left and right
+        // edges: a ScrollView laid out wider than the screen pushes it past them all the same.
+        for e in s.entries where e.isAppContent && e.node.role != .window && !scrollsSideways(e) {
             guard e.frame.width > screen.width + 0.5 else { continue }
             if e.ancestors.contains(where: reported.contains) { continue }
             // A UIKit container wider than the screen with nothing visible beyond it is harmless.
-            let descendants = s.descendants(of: e.ref).filter { isContent($0) && $0.scrollAncestor == nil }
-            let overflowing = descendants.filter { !screen.bounds.contains($0.frame, tolerance: 0.5) && !$0.frame.isEmpty }
+            let descendants = s.descendants(of: e.ref).filter { isContent($0) && !scrollsSideways($0) }
+            let overflowing = descendants.filter { d in
+                guard !d.frame.isEmpty else { return false }
+                return d.scrollAncestor == nil ? !screen.bounds.contains(d.frame, tolerance: 0.5) : !fitsHorizontally(d.frame, screen.bounds)
+            }
             // Content wider than the screen is reported by offscreen; this rule is for containers.
             guard !overflowing.isEmpty, !isContent(e) else { continue }
             reported.insert(e.ref)
@@ -122,6 +131,16 @@ public struct Analyzer: Sendable {
             issues.append(Issue(rule: .widerThanScreen, severity: .error, ref: e.ref, related: suspects.map(\.ref), message: message, frame: e.frame))
         }
         return issues
+    }
+
+    /// Some scroll view around `e` scrolls sideways (its content is wider than it is), so
+    /// content past the left or right edge can be scrolled to.
+    private func scrollsSideways(_ e: IndexedSnapshot.Entry) -> Bool {
+        e.sidewaysScroll
+    }
+
+    private func fitsHorizontally(_ r: Rect, _ bounds: Rect) -> Bool {
+        r.minX >= bounds.minX - 0.5 && r.maxX <= bounds.maxX + 0.5
     }
 
     /// Children that refuse to shrink: .fixedSize, a fixed .frame(width:), unwrapped long text.
