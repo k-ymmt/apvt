@@ -21,3 +21,5 @@ targets:
         # As Xcode's macOS app template has them: the sandbox makes the agent answer over pipes.
         ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES
+        # The network screen loads from localhost.
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES

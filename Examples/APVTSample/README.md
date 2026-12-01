@@ -13,5 +13,6 @@ directly with `-screen <name>`: `xcrun simctl launch booted dev.apvt.sample -scr
 | uikit | fixed 420pt label, single-line label in 160pt, label outside a clipping card, overlapping buttons, conflicting widths | `offscreen`, `truncated`, `clipped`, `overlap`, `broken-constraint` |
 | settings | — (a Form) | nothing |
 | feed | — (vertical and horizontal ScrollViews) | nothing |
+| network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`; `-api <url>` for another) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
 
 `project.yml` generates the Xcode project: `xcodegen generate`.

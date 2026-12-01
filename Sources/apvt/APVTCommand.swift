@@ -18,6 +18,8 @@ struct APVT: ParsableCommand {
                                                      fixed / still there / new
           apvt query @N           one node: ancestors, text metrics, issues
           apvt screenshot f.png   issues outlined, when you need to look
+          apvt net / apvt logs    the app's HTTP requests and its log lines;
+                                  apvt net mock|fail|rewrite <url> changes them
 
         inspect already says how to fix what it finds; `apvt rules` is the full \
         list, not a step. Frames are points (x,y wxh) from the top-left of the \
@@ -26,9 +28,9 @@ struct APVT: ParsableCommand {
         More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
         (SKILL.md for coding agents) · apvt <command> --help
         """,
-        version: "0.4.0",
+        version: "0.5.0",
         subcommands: [Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, TypeText.self, Rules.self, Guide.self, Skill.self, Debug.self]
+                      Screenshot.self, TypeText.self, Net.self, Logs.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
 
@@ -59,6 +61,19 @@ struct Guide: ParsableCommand {
              apvt assert <sel> …   check what you meant (--inside screen, …)
              apvt screenshot f.png issues outlined and labelled @N
           5. fix, rebuild, apvt launch again, apvt inspect again
+
+        NETWORK AND LOGS (the agent records from launch)
+          apvt net                 the app's HTTP requests: #id method status time url
+          apvt net show <id>       headers and bodies (JSON pretty-printed)
+          apvt net mock <url> --json '…' [--status 500] [--delay ms] [--times n]
+          apvt net fail <url> --error offline|timeout|dns|…
+          apvt net rewrite <url> --set 'items[0].title="Long"' [--status …]
+                                   long texts, empty lists, errors without a
+                                   backend; rules last until apvt net remove
+          apvt logs [--level error] [--since 30s]
+                                   os_log / Logger / NSLog and print / stderr
+          inspect says when requests failed, rules are active, or errors were
+          logged.
 
         SELECTORS (query, assert, tree --root)
           @12   #identifier   text:Sub   text="Exact text"   type:Button
@@ -94,7 +109,7 @@ struct Skill: ParsableCommand {
     static let markdown = """
     ---
     name: apvt
-    description: See and fix layout bugs of a running iOS Simulator or macOS app (cut off, truncated, overlapping, clipped, too small, broken Auto Layout) with the apvt command line. Use when a SwiftUI, UIKit or AppKit screen looks wrong, after changing UI code, or when asked to check a screen.
+    description: See and fix layout bugs of a running iOS Simulator or macOS app (cut off, truncated, overlapping, clipped, too small, broken Auto Layout), and see or mock its HTTP requests and logs, with the apvt command line. Use when a SwiftUI, UIKit or AppKit screen looks wrong, after changing UI code, when asked to check a screen, or to try a screen with other server data.
     ---
 
     # apvt
@@ -120,6 +135,17 @@ struct Skill: ParsableCommand {
     - `apvt screenshot shot.png` — the screen with issues outlined, if you need to look.
     - `apvt assert '#id' --visible --inside screen --min-width 44` — check an intent.
     - Several simulators or apps: add `--device <udid>` / `--app <bundle-id>`.
+
+    ## Network and logs
+
+    - `apvt net` lists the app's HTTP requests since launch; `apvt net show <id>` shows one.
+    - Try the screen with other data, no backend needed — then make the app send the request
+      again (refresh, or `apvt launch`) and `apvt inspect`:
+      `apvt net rewrite /api/feed --set 'items[*].title="A title long enough to wrap twice"'`,
+      `apvt net mock /api/profile --json '{"name":"…"}'`, `apvt net fail /api/feed --error offline`.
+      Rules stay (across relaunches) until `apvt net remove`.
+    - `apvt logs --level error` — what the app logged (os_log, Logger, NSLog, print).
+    - When `inspect` mentions failed requests or logged errors, look there before the layout.
 
     ## What it does not check
 

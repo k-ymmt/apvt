@@ -41,6 +41,7 @@ public struct InspectReport: Codable, Sendable {
                           nodes: s.entries.count)
         self.issues = issues
         notes = s.snapshot.notes
+        notes += s.snapshot.runtime?.notes ?? []
         let systemBreaks = s.snapshot.constraintBreaks.filter { $0.system == true }.count
         if systemBreaks > 0 {
             let own = s.snapshot.platform == Snapshot.macOS ? "AppKit's own views (the title bar, alerts, panels)" : "UIKit's own views (alerts, keyboard)"

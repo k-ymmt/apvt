@@ -1,0 +1,254 @@
+import APVTModel
+import Foundation
+
+extension Session {
+    /// Sends a `net` command to the app's agent (`apvt net …`).
+    public static func net(_ target: Target, _ command: NetCommand) throws -> (NetResponse, RunningAgent) {
+        let (data, agent) = try payloadRequest(target, cmd: "net", payload: command)
+        guard let response = try? AgentWire.runtimeDecoder().decode(NetResponse.self, from: data) else {
+            throw APVTError(.agent, "\(agent.title): the agent did not answer net", why: String(decoding: data.prefix(300), as: UTF8.self))
+        }
+        if let error = response.error {
+            throw APVTError(.usage, "\(agent.title): \(error)", fix: error.contains("APVT_NET=0") ? ["relaunch the app without APVT_NET=0"] : [])
+        }
+        return (response, agent)
+    }
+
+    /// The app's log lines (`apvt logs`).
+    public static func logs(_ target: Target, _ command: LogsCommand) throws -> (LogsResponse, RunningAgent) {
+        let (data, agent) = try payloadRequest(target, cmd: "logs", payload: command)
+        guard let response = try? AgentWire.runtimeDecoder().decode(LogsResponse.self, from: data) else {
+            throw APVTError(.agent, "\(agent.title): the agent did not answer logs", why: String(decoding: data.prefix(300), as: UTF8.self))
+        }
+        return (response, agent)
+    }
+
+    private static func payloadRequest<T: Encodable>(_ target: Target, cmd: String, payload: T) throws -> (Data, RunningAgent) {
+        let connection = try connect(target)
+        let text = String(decoding: try AgentWire.runtimeEncoder().encode(payload), as: UTF8.self)
+        do {
+            return (try connection.platform.rawRequest(AgentRequest(cmd: cmd, payload: text), to: connection.agent), connection.agent)
+        } catch var error as APVTError {
+            // An agent built before `net` / `logs` existed.
+            if error.message.contains("unknown cmd") {
+                error.message = "\(connection.agent.title) runs an agent from before apvt \(cmd)"
+                error.fix = [connection.platform.rebuildAdvice]
+            }
+            throw error
+        }
+    }
+}
+
+/// What `apvt net` prints.
+public enum NetFormatter {
+    /// Header values shown only in part, so a token does not end up in an agent's transcript.
+    static let secretHeaders: Set<String> = ["authorization", "cookie", "set-cookie", "proxy-authorization", "x-api-key"]
+
+    public static func list(_ response: NetResponse, app: String, shown: [NetExchange], filtered: Bool) -> String {
+        var lines: [String] = []
+        let all = response.exchanges
+        let failed = all.filter(\.failed).count
+        let http = all.filter(\.httpError).count
+        let running = all.filter { !$0.finished }.count
+        var head = "\(app): \(response.total) request\(response.total == 1 ? "" : "s") since launch"
+        if all.count < response.total { head += " (the last \(all.count) kept)" }
+        var parts: [String] = []
+        if failed > 0 { parts.append("\(failed) failed") }
+        if http > 0 { parts.append("\(http) HTTP error\(http == 1 ? "" : "s")") }
+        if running > 0 { parts.append("\(running) running") }
+        if !response.rules.isEmpty { parts.append("\(response.rules.count) rule\(response.rules.count == 1 ? "" : "s") active") }
+        if !response.recording { parts.append("recording off (apvt net record on)") }
+        lines.append(([head] + parts).joined(separator: " · "))
+        if shown.isEmpty {
+            lines.append(filtered ? "no request matches" : "no requests yet (they are recorded from launch: apvt launch restarts the app)")
+        }
+        for e in shown { lines.append(line(e)) }
+        if !response.rules.isEmpty {
+            lines.append("rules:")
+            lines += response.rules.map { "  " + describe($0) }
+        }
+        if let first = shown.last(where: { $0.failed || $0.httpError }) ?? shown.last {
+            lines.append("next: apvt net show \(first.id)   # headers and bodies · apvt net mock <url> --json '…' · apvt net fail <url> --error offline")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    public static func line(_ e: NetExchange) -> String {
+        let id = "#\(e.id)".padding(toLength: 5, withPad: " ", startingAt: 0)
+        let method = e.method.padding(toLength: 6, withPad: " ", startingAt: 0)
+        var s = "\(id) \(method)"
+        if let error = e.error {
+            s += " failed after \(e.ms ?? 0)ms (\(shortError(error)))"
+        } else if let status = e.status, e.finished {
+            s += " \(status) \(e.ms ?? 0)ms \(size(e.responseBody?.size ?? 0))"
+        } else {
+            s += " running \(Describe.number(Date().timeIntervalSince(e.start)))s"
+        }
+        s += "  \(e.url)"
+        if let rule = e.rule { s += "  [rule \(rule): \(e.ruleAction ?? "")]" } else if let action = e.ruleAction { s += "  [\(action)]" }
+        return s
+    }
+
+    /// `NSURLErrorDomain -1009: The Internet connection appears to be offline.` → `-1009 offline: The Internet …`
+    static func shortError(_ error: String) -> String {
+        error.replacingOccurrences(of: "NSURLErrorDomain ", with: "")
+    }
+
+    public static func size(_ bytes: Int) -> String {
+        if bytes < 1024 { return "\(bytes)B" }
+        if bytes < 1024 * 1024 { return "\(Describe.number(Double(bytes) / 1024))KB" }
+        return "\(Describe.number(Double(bytes) / 1024 / 1024))MB"
+    }
+
+    public static func describe(_ rule: NetRule) -> String {
+        var s = "\(rule.id) \(rule.action.rawValue) \(rule.method ?? "*") \(rule.url)"
+        switch rule.action {
+        case .mock:
+            s += " → \(rule.status ?? 200)"
+            if let body = rule.body { s += " \(size(body.utf8.count))" }
+        case .fail:
+            s += " → \(rule.error ?? "offline")"
+        case .rewrite:
+            var changes: [String] = []
+            if let status = rule.status { changes.append("status \(status)") }
+            if rule.body != nil { changes.append("body") }
+            if let edits = rule.jsonEdits, !edits.isEmpty { changes.append(edits.joined(separator: " ")) }
+            if let h = rule.headers, !h.isEmpty { changes.append("headers " + h.keys.sorted().joined(separator: ",")) }
+            if let h = rule.requestHeaders, !h.isEmpty { changes.append("request headers " + h.keys.sorted().joined(separator: ",")) }
+            s += " → " + (changes.isEmpty ? "unchanged" : changes.joined(separator: ", "))
+        }
+        if let ms = rule.delayMs { s += ", after \(ms)ms" }
+        if let times = rule.times { s += " (\(times) more time\(times == 1 ? "" : "s"))" }
+        return s
+    }
+
+    public static func show(_ e: NetExchange, bodyLines: Int, reveal: Bool) -> String {
+        var lines: [String] = ["#\(e.id) \(e.method) \(e.url)"]
+        var when = "started \(timestamp(e.start))"
+        if let ms = e.ms { when += ", took \(ms)ms" }
+        lines.append(when)
+        if let rule = e.rule { lines.append("rule \(rule): \(e.ruleAction ?? "")") } else if let action = e.ruleAction { lines.append(action) }
+        lines.append("→ request" + (e.requestBody.map { " body \(size($0.size))" } ?? ""))
+        lines += headers(e.requestHeaders, reveal: reveal)
+        if let body = e.requestBody { lines += self.body(body, limit: bodyLines) }
+        if let error = e.error {
+            lines.append("✗ failed: \(error)")
+        } else if let status = e.status {
+            lines.append("← \(status)\(reason(status).map { " \($0)" } ?? "")" + (e.responseBody.map { " body \(size($0.size))" } ?? ""))
+            lines += headers(e.responseHeaders ?? [:], reveal: reveal)
+            if let body = e.responseBody { lines += self.body(body, limit: bodyLines) }
+        } else {
+            lines.append("← no response yet")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func reason(_ status: Int) -> String? {
+        let reasons = [200: "OK", 201: "Created", 204: "No Content", 301: "Moved Permanently", 302: "Found", 304: "Not Modified",
+                       400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 409: "Conflict",
+                       422: "Unprocessable Content", 429: "Too Many Requests", 500: "Internal Server Error", 502: "Bad Gateway",
+                       503: "Service Unavailable", 504: "Gateway Timeout"]
+        return reasons[status]
+    }
+
+    static func timestamp(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss.SSS"
+        return f.string(from: date)
+    }
+
+    static func headers(_ headers: [String: String], reveal: Bool) -> [String] {
+        headers.keys.sorted { $0.lowercased() < $1.lowercased() }.map { key in
+            var value = headers[key] ?? ""
+            if !reveal, secretHeaders.contains(key.lowercased()), value.count > 8 {
+                value = String(value.prefix(8)) + "… (\(value.count) chars; --reveal shows it)"
+            }
+            return "  \(key): \(value)"
+        }
+    }
+
+    static func body(_ body: NetBody, limit: Int) -> [String] {
+        guard let text = body.text else { return ["  (binary, \(size(body.size))\(body.contentType.map { ", \($0)" } ?? ""))"] }
+        var pretty = text
+        if let data = text.data(using: .utf8), let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
+           let out = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed]) {
+            pretty = String(decoding: out, as: UTF8.self)
+        }
+        var lines = pretty.components(separatedBy: "\n").map { "  " + $0 }
+        if limit > 0, lines.count > limit {
+            let more = lines.count - limit
+            lines = Array(lines.prefix(limit))
+            lines.append("  … \(more) more lines (--body-lines 0 shows all)")
+        }
+        if body.truncated { lines.append("  … the body was \(size(body.size)); the agent keeps the first part") }
+        return lines
+    }
+}
+
+/// What `apvt logs` prints.
+public enum LogFormatter {
+    public static func text(_ lines: [LogLine], startedAt: Date, total: Int, storeError: String?) -> String {
+        var out: [String] = []
+        if let storeError { out.append("note: os_log / Logger lines are missing (the log store said: \(storeError)); print and stderr are here") }
+        if total > lines.count { out.append("… \(total - lines.count) earlier lines (--last 0 shows all)") }
+        for line in lines {
+            let t = line.date.timeIntervalSince(startedAt)
+            var s = "+" + String(format: "%.3f", t) + "s " + tag(line.level)
+            if let sub = line.subsystem { s += " [\(sub)\(line.category.map { "/\($0)" } ?? "")]" }
+            s += " " + line.message
+            out.append(s)
+        }
+        if lines.isEmpty { out.append("no log lines" + (total > 0 ? " match" : " since the app started")) }
+        return out.joined(separator: "\n")
+    }
+
+    static func tag(_ level: String) -> String {
+        switch level {
+        case "fault": return "FAULT"
+        case "error": return "ERROR"
+        case "stdout": return "out"
+        case "stderr": return "err"
+        default: return level
+        }
+    }
+
+    /// `30s`, `5m`, `2h`, `launch`, or an ISO 8601 date.
+    public static func since(_ text: String, now: Date = Date()) -> Date? {
+        if text == "launch" { return nil }
+        let units: [Character: Double] = ["s": 1, "m": 60, "h": 3600]
+        if let unit = text.last, let factor = units[unit], let n = Double(text.dropLast()) {
+            return now.addingTimeInterval(-n * factor)
+        }
+        return ISO8601DateFormatter().date(from: text)
+    }
+
+    /// Levels at or above `minimum`: debug < info < default/notice < error < fault; stdout and
+    /// stderr count as notice and error.
+    public static func rank(_ level: String) -> Int {
+        switch level {
+        case "debug": return 0
+        case "info": return 1
+        case "stderr": return 2
+        case "error": return 3
+        case "fault": return 4
+        default: return 2
+        }
+    }
+}
+
+extension RuntimeSummary {
+    /// Notes for `inspect`: what the app's traffic and logs say that a screen cannot.
+    public var notes: [String] {
+        var notes: [String] = []
+        let bad = failed + httpErrors
+        if bad > 0 {
+            notes.append("network: \(bad) of the app's requests failed or got a 4xx/5xx answer: apvt net --failed")
+        }
+        if pending > 0 { notes.append("network: \(pending) request\(pending == 1 ? " is" : "s are") still running (a screen may still be loading): apvt net") }
+        if rules > 0 {
+            notes.append("network: \(rules) apvt net rule\(rules == 1 ? " is" : "s are") active, so some responses are mocked or changed: apvt net rules")
+        }
+        if logErrors > 0 { notes.append("logs: the app logged \(logErrors) error\(logErrors == 1 ? "" : "s") since launch: apvt logs --level error") }
+        return notes
+    }
+}

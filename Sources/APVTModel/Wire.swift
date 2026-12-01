@@ -28,10 +28,23 @@ public enum AgentWire {
     public static let agentPathVariable = "APVT_AGENT_PATH"
     /// A sandbox extension token for `directory(uid:)`, issued by the host (macOS, App Sandbox).
     public static let sandboxTokenVariable = "APVT_SANDBOX_TOKEN"
+
+    /// `net` and `logs` payloads and answers: dates to the millisecond (ISO 8601 drops them).
+    public static func runtimeEncoder() -> JSONEncoder {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .millisecondsSince1970
+        return e
+    }
+
+    public static func runtimeDecoder() -> JSONDecoder {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .millisecondsSince1970
+        return d
+    }
 }
 
 public struct AgentRequest: Codable, Sendable {
-    /// `ping`, `snapshot`, `swiftui-raw`, `methods`, `type`, `screenshot`.
+    /// `ping`, `snapshot`, `swiftui-raw`, `methods`, `type`, `screenshot`, `net`, `logs`.
     public var cmd: String
     /// Echoed before the answer on the pipe transport.
     public var id: String?
@@ -45,10 +58,13 @@ public struct AgentRequest: Codable, Sendable {
     public var text: String?
     public var replace: Bool?
     public var submit: Bool?
+    /// For `net` and `logs`: a `NetCommand` / `LogsCommand` as JSON text.
+    public var payload: String?
 
     public init(cmd: String, className: String? = nil, match: String? = nil,
-                text: String? = nil, replace: Bool? = nil, submit: Bool? = nil, window: String? = nil) {
+                text: String? = nil, replace: Bool? = nil, submit: Bool? = nil, window: String? = nil, payload: String? = nil) {
         self.cmd = cmd
+        self.payload = payload
         self.window = window
         self.className = className
         self.match = match

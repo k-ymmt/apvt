@@ -42,6 +42,7 @@ enum AgentServer {
         // Holding a write end ourselves: hosts come and go without the read ever ending.
         let fd = open(input, O_RDWR)
         guard fd >= 0 else { return APVTAgent.log("could not open \(input): \(String(cString: strerror(errno)))") }
+        NetworkMonitor.loadSavedRules()
         announce(pid: pid, uid: uid, endpoint: input, transport: AgentWire.transportPipe)
         atexit {
             unlink(AgentWire.pipeInPath(uid: getuid(), pid: getpid()))
@@ -228,7 +229,13 @@ enum AgentServer {
             return errorData("announcement missing")
         case "snapshot":
             let start = Date()
-            let result = onMain { try AgentBackend.snapshot(request) }
+            var result = onMain { try AgentBackend.snapshot(request) }
+            if case .success(var snapshot) = result {
+                let net = NetworkMonitor.summary()
+                snapshot.runtime = RuntimeSummary(requests: net.requests, failed: net.failed, httpErrors: net.httpErrors,
+                                                  pending: net.pending, rules: net.rules, logErrors: LogMonitor.errorCount())
+                result = .success(snapshot)
+            }
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             return encoded(result.map { AgentSnapshotResponse(ok: true, snapshot: $0, elapsedMs: ms) })
         case "swiftui-raw":
@@ -242,9 +249,20 @@ enum AgentServer {
             return encoded(onMain { AgentBackend.type(request) })
         case "screenshot":
             return encoded(onMain { try AgentBackend.screenshot(request) })
+        case "net":
+            guard let command = decodePayload(NetCommand.self, request) else { return errorData("net: the payload is not a NetCommand") }
+            return (try? AgentWire.runtimeEncoder().encode(NetworkMonitor.handle(command))) ?? errorData("encode failed")
+        case "logs":
+            let command = decodePayload(LogsCommand.self, request) ?? LogsCommand()
+            return (try? AgentWire.runtimeEncoder().encode(LogMonitor.entries(command))) ?? errorData("encode failed")
         default:
-            return errorData("unknown cmd \(request.cmd) (ping, snapshot, swiftui-raw, methods, type, screenshot)")
+            return errorData("unknown cmd \(request.cmd) (ping, snapshot, swiftui-raw, methods, type, screenshot, net, logs)")
         }
+    }
+
+    private static func decodePayload<T: Decodable>(_ type: T.Type, _ request: AgentRequest) -> T? {
+        guard let payload = request.payload else { return nil }
+        return try? AgentWire.runtimeDecoder().decode(T.self, from: Data(payload.utf8))
     }
 
     /// Reflection for the next OS: which selectors a class really has.

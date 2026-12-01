@@ -113,6 +113,39 @@ nodes of the old issues now (5 resized, 12 only moved):
 result: no issues left
 ```
 
+### Network and logs
+
+The agent records the app's HTTP requests from launch (URLSession and NSURLConnection; not
+background sessions or WebSockets) and can answer or change them, like a debugging proxy but
+with no proxy, certificate or code in the app:
+
+```bash
+apvt net                                  # #id method status time size url, failures first in the header
+apvt net show 2                           # headers (tokens shortened; --reveal) and bodies, JSON pretty-printed
+apvt net rewrite feed.json --set 'items[0].title="An extraordinarily long product title"'
+apvt net mock profile.json --json '{"name":"Maximilian Alexander von Hohenzollern"}'
+apvt net mock feed.json --status 503 --delay 500
+apvt net fail profile.json --error offline --times 1
+apvt net rules; apvt net remove           # rules last, across relaunches, until removed
+apvt logs --level error --since 30s       # os_log / Logger / NSLog (the app's own) and print / stderr
+```
+
+```
+APVTSample (dev.apvt.sample, pid 79595): 2 requests since launch · 1 rule active
+#1    GET    200 21ms 48B  http://localhost:18765/profile.json
+#2    GET    200 13ms 221B  http://localhost:18765/feed.json  [rule 2: rewrite]
+```
+
+A URL pattern is a substring of the URL, a pattern with `*`, or `re:<regex>`. `--set` edits the
+JSON body: `path=value`, `items[*].price=0`, `items+={"id":4}`, `-user.avatar`. A rule applies to
+requests made after it, so make the app send the request again (refresh, navigate, or
+`apvt launch`), then `apvt inspect`: long texts, empty lists and server errors can be tried on
+the real screen without a backend. `inspect` notes failed requests, active rules and errors
+the app logged. `APVT_NET=0` / `APVT_LOGS=0` in the app's environment keep the agent out of its
+network / its stdout and stderr.
+
+### Launching
+
 `apvt launch` terminates a running instance first, so the app always starts with the current
 agent, and waits until the agent answers (`--wait`, 15 s by default). Arguments after `--` go to
 the app: `apvt launch MyApp.app -- -screen profile`.
@@ -207,6 +240,11 @@ Contrast is not checked.
   modifiers, texts). ScrollView content is mapped through the UIScrollView SwiftUI made for it.
   On macOS that data is sometimes an error for the whole window; the agent then reads the tree
   unserialized, inside SwiftUI's update lock, and serializes it in parts.
+- **Network and logs.** A URLProtocol, registered and put first in the `protocolClasses` of
+  every `URLSessionConfiguration.default` / `.ephemeral` (the agent loads before the app's
+  `main`), records each request and sends it on with a session of its own, applying rules on the
+  way. Logs come from `OSLogStore(scope: .currentProcessIdentifier)` and from a pipe the agent
+  puts in front of stdout and stderr, passing every byte on.
 - **Agent ↔ host.** A unix socket under `/tmp/apvt-<uid>/` (the simulator shares the host's
   filesystem); named pipes there for a sandboxed macOS app. The agent collects; the host judges.
 - **Platforms.** `Platform` (`Sources/APVTCore/Platform/Platform.swift`) is the seam: injection,
@@ -229,5 +267,6 @@ Agent/Loader/        launchd loader (iOS Simulator)
 Plugins/, Tools/     embed Agent/ + APVTModel sources into the apvt binary
 Examples/APVTSample/ sample iOS app with planted layout mistakes (and clean screens)
 Examples/APVTMacSample/ the same for macOS
+Examples/api/         the JSON the samples' network screen loads (python3 -m http.server 18765)
 Tests/APVTCoreTests/ tests on snapshots recorded from the sample app
 ```

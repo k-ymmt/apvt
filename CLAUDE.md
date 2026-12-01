@@ -28,7 +28,8 @@ apvt setup && xcrun simctl launch booted dev.apvt.sample -screen profile && apvt
 ```
 
 Screens: profile, pricing, badge, header, form, uikit (planted defects), settings, feed (clean:
-must report nothing). After changing collection or analysis, re-record the fixtures as described
+must report nothing), network (clean once loaded; serve `Examples/api` with
+`python3 -m http.server 18765` and try `apvt net` / `apvt logs` on it). After changing collection or analysis, re-record the fixtures as described
 in `Tests/APVTCoreTests/Support.swift` and keep `AnalyzerTests.expected` exact.
 
 ## Verifying against a macOS app
@@ -39,7 +40,7 @@ xcodebuild -project APVTMacSample.xcodeproj -scheme APVTMacSample -derivedDataPa
 apvt launch <dir>/Build/Products/Debug/APVTMacSample.app -- -screen profile && apvt inspect
 ```
 
-Screens: profile, pricing, badge, header, form, appkit (planted defects), settings, feed (clean).
+Screens: profile, pricing, badge, header, form, appkit (planted defects), settings, feed, network (clean).
 The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.macExpected`.
 `SwiftUIDebugParser` and the analyzer are shared: after changing either, check both samples.
 
@@ -51,5 +52,8 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
 - Swift only. Private API through `NSSelectorFromString` / runtime calls; no Objective-C files.
 - Output is for agents: one line per finding, `@N` node numbers, frames as `(x,y wxh)` in points,
   errors as `error:` / `why:` / `fix:` with runnable commands.
+- Network and log capture live in `Agent/Shared` (`NetworkMonitor`, `LogMonitor`); rules and
+  their JSON edits in `APVTModel` (`Network.swift`, `JSONEdit.swift`), so the host can test them.
+  Nothing on the snapshot path may query the log store synchronously (about 1 s per query).
 - New platforms implement `Platform`; nothing above it may assume iOS. Rules that differ per
   platform (off by default, wording) are decided in `Analyzer(for:)` / `Rule`, not in the agent.

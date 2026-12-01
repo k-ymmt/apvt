@@ -14,6 +14,7 @@ to make, plus screens that are right, each in a fixed 420x520pt window. Open one
 | appkit | fixed 440pt label, single-line label in 160pt, label outside a clipping card, overlapping buttons, conflicting widths | `offscreen`, `truncated`, `clipped`, `overlap`, `broken-constraint` |
 | settings | — (a grouped Form) | nothing |
 | feed | — (vertical and horizontal ScrollViews) | nothing |
+| network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
 
 The iOS sample's header and form plant `unsafe-area` and `small-target`; those rules are off on
 macOS, so the two screens here plant what a Mac window gets wrong instead.

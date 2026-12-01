@@ -24,6 +24,8 @@ public struct Snapshot: Codable, Sendable {
     public var constraintBreaks: [ConstraintBreak]
     /// Things the reader should know about how complete this snapshot is.
     public var notes: [String]
+    /// The app's network requests and logged errors so far (agents from 0.5 on).
+    public var runtime: RuntimeSummary?
 
     public init(platform: String, app: AppInfo, device: DeviceInfo? = nil, screen: ScreenInfo,
                 window: WindowInfo? = nil, otherWindows: [WindowInfo]? = nil,
