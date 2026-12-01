@@ -1,0 +1,14 @@
+You are working on ShopApp, a SwiftUI iOS app in the current directory.
+
+Bug report from QA: "On iPhone 17 Pro the checkout screen looks broken: things are cut off or overlap, and some controls are hard to use."
+
+Find and fix all layout problems on the checkout screen (Sources/). Do not change texts, prices or behaviour.
+
+Environment:
+- Use only the simulator C0AB7472-900B-4E7F-B828-A8D96981D3BC (already booted, iPhone 17 Pro).
+- Build: xcodebuild -project ShopApp.xcodeproj -scheme ShopApp -destination 'id=C0AB7472-900B-4E7F-B828-A8D96981D3BC' -derivedDataPath ./build build -quiet
+- Install: xcrun simctl install C0AB7472-900B-4E7F-B828-A8D96981D3BC ./build/Build/Products/Debug-iphonesimulator/ShopApp.app
+- Open the checkout screen: xcrun simctl terminate C0AB7472-900B-4E7F-B828-A8D96981D3BC dev.bench.shop; xcrun simctl launch C0AB7472-900B-4E7F-B828-A8D96981D3BC dev.bench.shop -screen checkout
+- Screenshot: xcrun simctl io C0AB7472-900B-4E7F-B828-A8D96981D3BC screenshot shot.png (view it with the Read tool)
+
+Verify your fixes in the running app before you finish. End with a short list: each problem you found and how you fixed it.

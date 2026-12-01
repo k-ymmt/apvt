@@ -1,0 +1,8 @@
+runs/
+gradebuild/
+templates/*/*.xcodeproj
+sims.txt
+results/*.jsonl
+results/*.stderr
+results/grade-*
+results/wall.txt

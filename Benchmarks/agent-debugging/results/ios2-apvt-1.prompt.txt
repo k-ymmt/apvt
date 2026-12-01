@@ -1,0 +1,15 @@
+You are working on ShopApp, an iOS app in the current directory (the order detail screen is UIKit).
+
+Bug report from QA: "We audited the order detail screen on iPhone 17 Pro and it has several layout problems. Please find and fix all of them."
+
+Find and fix all layout problems on the order detail screen (Sources/). Do not change texts, amounts or behaviour.
+
+Environment:
+- Use only the simulator 398A00D1-A8EE-4E7B-AEFD-21A50A92D07A (already booted, iPhone 17 Pro).
+- Build: xcodebuild -project ShopApp.xcodeproj -scheme ShopApp -destination 'id=398A00D1-A8EE-4E7B-AEFD-21A50A92D07A' -derivedDataPath ./build build -quiet
+- Install: xcrun simctl install 398A00D1-A8EE-4E7B-AEFD-21A50A92D07A ./build/Build/Products/Debug-iphonesimulator/ShopApp.app
+- Open the order screen: xcrun simctl terminate 398A00D1-A8EE-4E7B-AEFD-21A50A92D07A dev.bench.shop; xcrun simctl launch 398A00D1-A8EE-4E7B-AEFD-21A50A92D07A dev.bench.shop -screen order
+- Screenshot: xcrun simctl io 398A00D1-A8EE-4E7B-AEFD-21A50A92D07A screenshot shot.png (view it with the Read tool)
+- The apvt command line is installed and already set up on this simulator. It shows the running app's live view tree, frames and layout issues: apvt inspect --device 398A00D1-A8EE-4E7B-AEFD-21A50A92D07A, apvt query @N, apvt tree, apvt screenshot file.png, apvt rules, apvt --help.
+
+Verify your fixes in the running app before you finish. End with a short list: each problem you found and how you fixed it.

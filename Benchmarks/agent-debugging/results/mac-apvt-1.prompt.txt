@@ -1,0 +1,13 @@
+You are working on NoteSync, an AppKit macOS app in the current directory (bundle id dev.bench.notesync.apvt).
+
+Bug report from users: "The Preferences window looks broken: the download folder path is cut off, the Choose… button sticks out of the window, and the buttons at the bottom overlap."
+
+Fix these and any other layout problems in the Preferences window (Sources/). Do not change texts or behaviour.
+
+Environment:
+- Build: xcodebuild -project NoteSync.xcodeproj -scheme NoteSync -destination 'platform=macOS,arch=arm64' -derivedDataPath ./build build -quiet
+- The app: ./build/Build/Products/Debug/NoteSync.app (quit a running copy before relaunching: pkill -f '<bench>/runs/mac-apvt-1/build')
+- Screenshots: screencapture -x (e.g. -l <windowID> or -R x,y,w,h); view them with the Read tool.
+- The apvt command line is installed. It launches the app with an agent and shows the live view tree, frames and layout issues of its key window: apvt launch ./build/Build/Products/Debug/NoteSync.app, apvt inspect --app dev.bench.notesync.apvt, apvt query @N, apvt tree, apvt screenshot file.png, apvt rules, apvt --help.
+
+Verify your fixes in the running app before you finish. End with a short list: each problem you found and how you fixed it.
