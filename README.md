@@ -63,8 +63,10 @@ on first use (a few seconds, cached under `~/Library/Caches/apvt/`).
 ## Use
 
 ```bash
-apvt launch path/to/MyApp.app   # start the app with the agent: a macOS .app, a simulator .app,
+apvt run                   # build the .xcodeproj / .xcworkspace here and launch the app with the agent
+apvt launch path/to/MyApp.app   # start a built app with the agent: a macOS .app, a simulator .app,
                                 # or the bundle id of an app installed on the booted simulator
+apvt tap '#settings'       # tap (macOS: click) a node, then wait until the screen settles
 apvt inspect               # issues on the current screen (macOS: in the key window)
 apvt query @14             # one node: ancestors, text metrics, issues
 apvt tree                  # the view tree with frames
@@ -72,6 +74,7 @@ apvt assert '#follow' --visible --inside screen --min-width 44
 apvt screenshot shot.png   # issues outlined and labelled @N
 apvt rules                 # what inspect checks and how to fix each
 apvt type "Buy eggs" --submit   # type into the focused text field (tap it first)
+apvt crash                 # why the app crashed: cause, file:line, what came just before
 apvt launch-env            # env vars that make an Xcode-launched app load the agent
 apvt status                # simulators, and the apps (simulator and macOS) that have the agent
 apvt guide                 # the long help: every command and how they fit together
@@ -82,7 +85,8 @@ apvt skill --install       # write .claude/skills/apvt/SKILL.md for Claude Code
 
 ```bash
 apvt inspect --source . --save before.json   # issues, each with the source lines to change
-# edit the code, rebuild, relaunch
+# edit the code
+apvt run && apvt tap text:Checkout           # rebuild, relaunch, go back to the screen
 apvt verify --baseline before.json --source .
 ```
 
@@ -128,6 +132,8 @@ apvt net mock feed.json --status 503 --delay 500
 apvt net fail profile.json --error offline --times 1
 apvt net rules; apvt net remove           # rules last, across relaunches, until removed
 apvt logs --level error --since 30s       # os_log / Logger / NSLog (the app's own) and print / stderr
+apvt net save run.har                     # requests and responses as a HAR file
+apvt net replay run.har --strict          # answer from it (or from a Proxyman / browser HAR); fail the rest
 ```
 
 ```
@@ -143,6 +149,60 @@ requests made after it, so make the app send the request again (refresh, navigat
 the real screen without a backend. `inspect` notes failed requests, active rules and errors
 the app logged. `APVT_NET=0` / `APVT_LOGS=0` in the app's environment keep the agent out of its
 network / its stdout and stderr.
+
+`apvt net replay` turns each saved response into a mock rule for its method and exact URL; a URL
+saved several times answers in the saved order, then keeps the last answer. Binary bodies and
+bodies over 256 KB are left to the network. `--only <pattern>` replays part of a file,
+`--timing` keeps how long each answer took, `--replace` removes the rules there were.
+
+### Building, tapping, waiting
+
+`apvt run` finds the `.xcworkspace` or `.xcodeproj` in the current folder, its app scheme
+(`--scheme` when there are several) and the destination (the booted simulator, or this Mac),
+builds with `xcodebuild -quiet` in Xcode's DerivedData, then `apvt launch`es the built app. A
+failed build prints its `error:` lines with paths relative to the folder, not the log.
+
+`apvt tap <selector>` taps the middle of the node's visible part. iOS: a UITouch with its
+IOHIDEvent sent through `UIApplication.sendEvent` (UIKit controls, list rows, text fields), and
+SwiftUI buttons, toggles and links outside a list pressed through accessibility, as VoiceOver
+presses them (a synthesized touch does not reach SwiftUI's gesture containers). macOS: mouse
+down and up posted to the app's own event queue. No Accessibility permission and no simulator
+window are needed. It then waits until the screen settles and says when another view took the
+tap (an overlap). `--fallback` uses public API only.
+
+`--settle` (any command that reads the screen) takes snapshots until two in a row have the same
+layout and no request is running, up to 5 s; when the screen does not settle, it says which
+nodes kept changing.
+
+### Crashes and hangs
+
+The agent keeps a flight file per run in `/tmp/apvt-<uid>/`: what the app printed, each
+request, and each time the main thread did not answer for a second or more (with the app's
+function it was in: `apvt logs --level hang`, and a note in `inspect`). On a crash, signal
+handlers and the uncaught-exception handler add what killed it and the crashed thread, then
+let the crash go on (the handlers before them run, and the system writes its report).
+
+```
+$ apvt tap '#crash-swift'
+error: APVTSample (dev.apvt.sample, pid 7113) crashed after the tap
+why: Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range (SIGTRAP)
+$ apvt crash
+APVTSample (dev.apvt.sample, pid 7113) crashed 2s ago, 12.4s after it started
+cause: Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range (SIGTRAP) · EXC_BREAKPOINT
+where: APVTSample.debug.dylib`closure #2 in closure #1 in TroubleScreen.body.getter + 356 (TroubleScreen.swift:15)
+the main thread (com.apple.main-thread), the app's frames marked ▸:
+  …
+just before (seconds since start):
+  +9.588s HANG main thread blocked 1610ms in APVTSample.debug.dylib`TroubleScreen.freeze() + 52
+  +12.382s out about to read item 5
+  +12.382s err Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range
+```
+
+`apvt crash` reads the system's crash report (`~/Library/Logs/DiagnosticReports`, simulator
+apps included) for the symbolicated frames and file:line. A command that finds the app gone
+says it crashed, and `apvt status` lists crashes of the last hour. On macOS, AppKit catches an
+exception raised in an action and lets the app go on: it is logged as an error line.
+`APVT_CRASH=0` leaves signals and exceptions alone; `APVT_HANG_MS` changes the hang threshold.
 
 ### Launching
 
@@ -245,6 +305,10 @@ Contrast is not checked.
   `main`), records each request and sends it on with a session of its own, applying rules on the
   way. Logs come from `OSLogStore(scope: .currentProcessIdentifier)` and from a pipe the agent
   puts in front of stdout and stderr, passing every byte on.
+- **Crashes and hangs.** `sigaction` handlers (on an alternate stack) write with `write(2)` and
+  `backtrace_symbols_fd` only; a watchdog thread pings the main queue and, when it does not
+  answer, suspends the main thread for a moment to walk its frame pointers. Time the agent
+  itself spends on the main thread (snapshots) is not counted as a hang.
 - **Agent ↔ host.** A unix socket under `/tmp/apvt-<uid>/` (the simulator shares the host's
   filesystem); named pipes there for a sandboxed macOS app. The agent collects; the host judges.
 - **Platforms.** `Platform` (`Sources/APVTCore/Platform/Platform.swift`) is the seam: injection,
@@ -258,10 +322,11 @@ Measurements behind these choices: [docs/ios-simulator.md](docs/ios-simulator.md
 
 ```
 Sources/APVTModel/   snapshot model, wire protocol, SwiftUI debug-data parser (host + agent)
-Sources/APVTCore/    host: platforms, agent build, analysis, selectors, assertions, output
+Sources/APVTCore/    host: platforms, agent build, analysis, selectors, assertions, output,
+                     xcodebuild (Build.swift), HAR, crash reports
 Sources/apvt/        command line
-Agent/Shared/        in-app agent: entry point, server, identifier matching (every platform)
-Agent/iOS/           in-app agent, UIKit side (built for the simulator by the host)
+Agent/Shared/        in-app agent: entry point, server, network, logs, crashes and hangs (every platform)
+Agent/iOS/           in-app agent, UIKit side: collection, typing, taps (built for the simulator by the host)
 Agent/macOS/         in-app agent, AppKit side (built for macOS by the host)
 Agent/Loader/        launchd loader (iOS Simulator)
 Plugins/, Tools/     embed Agent/ + APVTModel sources into the apvt binary

@@ -11,6 +11,7 @@
 		32C84876134D4616BA949FAD /* APVTMacSampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD202648CFA403B2F44B5366 /* APVTMacSampleApp.swift */; };
 		4DFE8D9D0A5FD3B76FA485FD /* CleanScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A4A253C2DAE3FF6172F8F5 /* CleanScreens.swift */; };
 		898CACC1DD75C6EFB2042287 /* NetworkScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BCDA00D391D170D46DD474C /* NetworkScreen.swift */; };
+		A148B6A44DA28FE8173B3879 /* TroubleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1377E0B1545897F7C25B61A /* TroubleScreen.swift */; };
 		B142A86C973BCE11D92EB9AA /* AppKitScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57630DC18DC7249D8D240730 /* AppKitScreen.swift */; };
 /* End PBXBuildFile section */
 
@@ -18,6 +19,7 @@
 		3BCDA00D391D170D46DD474C /* NetworkScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkScreen.swift; sourceTree = "<group>"; };
 		57630DC18DC7249D8D240730 /* AppKitScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppKitScreen.swift; sourceTree = "<group>"; };
 		9B829472B4C8379D92A85956 /* SwiftUIScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIScreens.swift; sourceTree = "<group>"; };
+		A1377E0B1545897F7C25B61A /* TroubleScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroubleScreen.swift; sourceTree = "<group>"; };
 		A4A06F24850144635CD399F2 /* APVTMacSample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = APVTMacSample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DD202648CFA403B2F44B5366 /* APVTMacSampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APVTMacSampleApp.swift; sourceTree = "<group>"; };
 		F7A4A253C2DAE3FF6172F8F5 /* CleanScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanScreens.swift; sourceTree = "<group>"; };
@@ -48,6 +50,7 @@
 				F7A4A253C2DAE3FF6172F8F5 /* CleanScreens.swift */,
 				3BCDA00D391D170D46DD474C /* NetworkScreen.swift */,
 				9B829472B4C8379D92A85956 /* SwiftUIScreens.swift */,
+				A1377E0B1545897F7C25B61A /* TroubleScreen.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -115,6 +118,7 @@
 				4DFE8D9D0A5FD3B76FA485FD /* CleanScreens.swift in Sources */,
 				898CACC1DD75C6EFB2042287 /* NetworkScreen.swift in Sources */,
 				1F5109EA4EB4900E31B20042 /* SwiftUIScreens.swift in Sources */,
+				A148B6A44DA28FE8173B3879 /* TroubleScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

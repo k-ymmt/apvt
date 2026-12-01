@@ -15,6 +15,7 @@ to make, plus screens that are right, each in a fixed 420x520pt window. Open one
 | settings | — (a grouped Form) | nothing |
 | feed | — (vertical and horizontal ScrollViews) | nothing |
 | network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
+| trouble | — (buttons that freeze the main thread for 2 s, crash with a Swift runtime error, raise an NSException) | `apvt tap '#freeze'` then `apvt logs --level hang`; `apvt tap '#crash-swift'` then `apvt crash` |
 
 The iOS sample's header and form plant `unsafe-area` and `small-target`; those rules are off on
 macOS, so the two screens here plant what a Mac window gets wrong instead.

@@ -10,16 +10,20 @@ struct APVT: ParsableCommand {
         abstract: "See what your views really look like: layout issues, the view tree and frames of a running iOS Simulator or macOS app.",
         discussion: """
         QUICK START
-          apvt launch <App.app|bundle-id> [-- args]  start the app with the agent
+          apvt run [-- args]      build the Xcode project here and launch it
+          apvt launch <App.app|bundle-id> [-- args]  or launch a built app
+          apvt tap '#id'          tap / click a node, then wait for the screen
           apvt inspect --source . --save before.json issues: @N nodes, frames,
                                                      fixes, likely source lines
-          … fix the code, rebuild, apvt launch <app> again …
+          … fix the code, apvt run again …
           apvt verify --baseline before.json --source .
                                                      fixed / still there / new
           apvt query @N           one node: ancestors, text metrics, issues
           apvt screenshot f.png   issues outlined, when you need to look
           apvt net / apvt logs    the app's HTTP requests and its log lines;
                                   apvt net mock|fail|rewrite <url> changes them
+          apvt crash              why the app crashed: cause, file:line, what
+                                  came just before
 
         inspect already says how to fix what it finds; `apvt rules` is the full \
         list, not a step. Frames are points (x,y wxh) from the top-left of the \
@@ -28,9 +32,9 @@ struct APVT: ParsableCommand {
         More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
         (SKILL.md for coding agents) · apvt <command> --help
         """,
-        version: "0.5.0",
+        version: "0.6.0",
         subcommands: [Run.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Rules.self, Guide.self, Skill.self, Debug.self]
+                      Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
 
@@ -47,13 +51,17 @@ struct Guide: ParsableCommand {
         needs no code changes: a small agent library is loaded into it at launch.
 
         WORKFLOW
-          1. apvt launch <app>     starts the app with the agent and waits for it:
-                                   a macOS .app, a simulator .app, or the bundle id
-                                   of an app installed on the booted simulator
+          1. apvt run [-- args]    builds the .xcodeproj / .xcworkspace here (the app
+                                   scheme, for the booted simulator or this Mac) and
+                                   launches it; a failed build prints only its errors
+             apvt launch <app>     or starts a built app with the agent: a macOS .app,
+                                   a simulator .app, or the bundle id of an app
+                                   installed on the booted simulator
                                    (from Xcode or Xcode MCP: pass the variables of
                                    `apvt launch-env` to that launch instead)
-          2. go to the screen      with your usual tools (taps, clicks, deep links);
-                                   apvt type "text" fills the focused field
+          2. go to the screen      apvt tap '#id' / apvt tap text:Settings taps (iOS) or
+                                   clicks (macOS) a node and waits until the screen
+                                   settles; apvt type "text" fills the focused field
           3. apvt inspect          issues on the current screen / in the key window,
                                    with @N
           4. apvt query @N         one node: ancestors, text metrics, issues
@@ -70,10 +78,24 @@ struct Guide: ParsableCommand {
           apvt net rewrite <url> --set 'items[0].title="Long"' [--status …]
                                    long texts, empty lists, errors without a
                                    backend; rules last until apvt net remove
+          apvt net save f.har      the requests and responses as a HAR file
+          apvt net replay f.har [--strict]
+                                   answer from the file (a saved run, or a HAR
+                                   exported from Proxyman, Charles, a browser);
+                                   --strict fails everything else
           apvt logs [--level error] [--since 30s]
                                    os_log / Logger / NSLog and print / stderr
-          inspect says when requests failed, rules are active, or errors were
-          logged.
+          apvt logs --level hang   main-thread hangs of a second or more, with
+                                   the app's function that blocked it
+          inspect says when requests failed, rules are active, errors were
+          logged or the main thread hung. --settle waits for loading to end.
+
+        CRASHES
+          apvt crash               the last crash: the cause (Swift's message, the
+                                   exception), the app's frame with file:line, the
+                                   crashed thread, and the prints, requests and hangs
+                                   just before. After tap or type, a crash is said at
+                                   once; a command that finds the app gone says so.
 
         SELECTORS (query, assert, tree --root)
           @12   #identifier   text:Sub   text="Exact text"   type:Button
@@ -119,12 +141,14 @@ struct Skill: ParsableCommand {
 
     ## Loop
 
-    1. `apvt launch <App.app | bundle-id> [-- app args]` — starts the app with the agent; a
-       simulator .app is installed first. Navigate to the screen with launch arguments or taps.
+    1. `apvt run [-- app args]` in the folder of the .xcodeproj — builds (only error lines on
+       failure) and launches with the agent. Or `apvt launch <App.app | bundle-id>` for a
+       built app. Navigate with launch arguments or `apvt tap '#id'` / `apvt tap text:Settings`
+       (it waits for the screen to settle).
     2. `apvt inspect --source . --save before.json` — the issues. Read the `src` lines it prints
        first: they are where to change the code. Do not run `apvt rules`; inspect already says
        how to fix what it found.
-    3. Fix the code, rebuild, `apvt launch` again.
+    3. Fix the code, `apvt run` again.
     4. `apvt verify --baseline before.json --source .` — fixed / still there / new, and where
        the old nodes are now. Repeat 2–4 until it says `no issues left`.
 
@@ -144,8 +168,17 @@ struct Skill: ParsableCommand {
       `apvt net rewrite /api/feed --set 'items[*].title="A title long enough to wrap twice"'`,
       `apvt net mock /api/profile --json '{"name":"…"}'`, `apvt net fail /api/feed --error offline`.
       Rules stay (across relaunches) until `apvt net remove`.
+    - `apvt net save run.har`, later `apvt net replay run.har --strict` — the same responses
+      without the server (also a HAR exported from Proxyman or a browser).
     - `apvt logs --level error` — what the app logged (os_log, Logger, NSLog, print).
-    - When `inspect` mentions failed requests or logged errors, look there before the layout.
+    - When `inspect` mentions failed requests, logged errors or hangs, look there before the layout.
+
+    ## Crashes and hangs
+
+    - `apvt crash` — after the app dies: the cause, the app's frame with file:line, and what it
+      printed and requested just before. `apvt tap` / `apvt type` say at once when the app crashed.
+    - `apvt logs --level hang` — the main thread blocked for a second or more, and in which of
+      the app's functions.
 
     ## What it does not check
 
@@ -331,6 +364,11 @@ struct Status: ParsableCommand {
                 }
                 if agents.isEmpty { print("  no app with the agent (apvt launch path/to/MyApp.app starts one)") }
             }
+            // Crashes of the last hour, the latest run of each app only.
+            var seen = Set<String>()
+            let crashes = Flight.all().filter { seen.insert($0.app).inserted }
+                .filter { $0.crashed && !$0.running && Date().timeIntervalSince($0.modified) < 3600 }
+            for crash in crashes { print("crashed: \(CrashFormatter.short(crash)) · apvt crash --app \(crash.app)") }
             if status.oldLLDBHook { print("an old apvt hook is still in ~/.lldbinit or ~/.lldbinit-Xcode: apvt teardown (or apvt setup) removes it") }
             print("agent build: \(status.agentBuild ?? "not built yet")")
             return 0

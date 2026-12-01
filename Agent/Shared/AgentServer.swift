@@ -43,6 +43,7 @@ enum AgentServer {
         let fd = open(input, O_RDWR)
         guard fd >= 0 else { return APVTAgent.log("could not open \(input): \(String(cString: strerror(errno)))") }
         NetworkMonitor.loadSavedRules()
+        CrashMonitor.openFile()
         announce(pid: pid, uid: uid, endpoint: input, transport: AgentWire.transportPipe)
         atexit {
             unlink(AgentWire.pipeInPath(uid: getuid(), pid: getpid()))
@@ -200,9 +201,13 @@ enum AgentServer {
     }
 
     /// Runs platform work on the main thread and returns what it made (or why it could not).
-    private static func onMain<T: Sendable>(_ body: @MainActor @Sendable () throws -> T) -> Result<T, AgentFailure> {
+    /// `runsAppCode`: a tap or typing runs the app's own handlers, whose hangs are the app's;
+    /// collecting a snapshot is the agent's own work, not a hang of the app.
+    private static func onMain<T: Sendable>(runsAppCode: Bool = false, _ body: @MainActor @Sendable () throws -> T) -> Result<T, AgentFailure> {
         DispatchQueue.main.sync {
             MainActor.assumeIsolated {
+                let start = Date()
+                defer { if !runsAppCode { CrashMonitor.agentWorked(Date().timeIntervalSince(start)) } }
                 do { return .success(try body()) } catch let failure as AgentFailure { return .failure(failure) } catch {
                     return .failure(AgentFailure("\(error)"))
                 }
@@ -232,8 +237,10 @@ enum AgentServer {
             var result = onMain { try AgentBackend.snapshot(request) }
             if case .success(var snapshot) = result {
                 let net = NetworkMonitor.summary()
+                let hangs = CrashMonitor.summary()
                 snapshot.runtime = RuntimeSummary(requests: net.requests, failed: net.failed, httpErrors: net.httpErrors,
-                                                  pending: net.pending, rules: net.rules, logErrors: LogMonitor.errorCount())
+                                                  pending: net.pending, rules: net.rules, logErrors: LogMonitor.errorCount(),
+                                                  hangs: hangs.hangs, longestHangMs: hangs.longestMs)
                 result = .success(snapshot)
             }
             let ms = Int(Date().timeIntervalSince(start) * 1000)
@@ -246,11 +253,11 @@ enum AgentServer {
         case "methods":
             return methods(className: request.className ?? "", match: request.match ?? "")
         case "type":
-            return encoded(onMain { AgentBackend.type(request) })
+            return encoded(onMain(runsAppCode: true) { AgentBackend.type(request) })
         case "screenshot":
             return encoded(onMain { try AgentBackend.screenshot(request) })
         case "tap":
-            return encoded(onMain { AgentBackend.tap(request) })
+            return encoded(onMain(runsAppCode: true) { AgentBackend.tap(request) })
         case "net":
             guard let command = decodePayload(NetCommand.self, request) else { return errorData("net: the payload is not a NetCommand") }
             return (try? AgentWire.runtimeEncoder().encode(NetworkMonitor.handle(command))) ?? errorData("encode failed")

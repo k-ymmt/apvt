@@ -131,7 +131,10 @@ enum NetworkMonitor {
     }
 
     static func finish(_ id: Int, response: URLResponse?, data: Data?, error: Error?) {
+        var finished: NetExchange?
+        defer { finished.map(CrashMonitor.request) }
         update(id) { e in
+            defer { finished = e }
             e.ms = Int(Date().timeIntervalSince(e.start) * 1000)
             if let http = response as? HTTPURLResponse {
                 e.status = http.statusCode
@@ -172,10 +175,13 @@ enum NetworkMonitor {
             exchanges.removeAll()
             return answer()
         case "add":
-            guard var rule = command.rule else { return answer("add: no rule") }
-            rule.id = nextRuleId
-            nextRuleId += 1
-            rules.append(rule)
+            let added = (command.rule.map { [$0] } ?? []) + (command.rules ?? [])
+            guard !added.isEmpty else { return answer("add: no rule") }
+            for var rule in added {
+                rule.id = nextRuleId
+                nextRuleId += 1
+                rules.append(rule)
+            }
             saveRules()
             return answer()
         case "remove":

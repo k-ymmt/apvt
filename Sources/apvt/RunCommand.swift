@@ -114,7 +114,8 @@ struct Tap: ParsableCommand {
         try apvt.run(json: output.json) {
             let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback)
             if output.json { printJSON(report); return 0 }
-            var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) with a \(report.method)"
+            let article = "aeiou".contains(report.method.first ?? "x") ? "an" : "a"
+            var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) with \(article) \(report.method)"
             if let hit = report.hit { line += " (under it: \(hit))" }
             print(line)
             if report.covered, let hit = report.hit {
@@ -128,4 +129,70 @@ struct Tap: ParsableCommand {
             return 0
         }
     }
+}
+
+struct Crash: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Why the app crashed: the cause, the line it crashed on, what it printed and requested just before.",
+        discussion: """
+        Reads what the agent recorded until the crash (stdout/stderr, requests, hangs, the \
+        signal or exception and its frames) and the system's crash report, symbolicated with \
+        file:line when the build has debug info. Works after the app is gone.
+          apvt tap '#save' || apvt crash
+          apvt crash --app dev.example.app
+        """
+    )
+
+    @Option(help: ArgumentHelp("The app: bundle id, name or pid. Default: the last app that crashed.", valueName: "app"))
+    var app: String?
+    @Option(help: ArgumentHelp("Lines from just before the crash.", valueName: "N"))
+    var lines = 8
+    @Option(help: ArgumentHelp("Wait up to this long for the system's crash report.", valueName: "seconds"))
+    var wait: Double = 8
+    @OptionGroup var output: JSONFlag
+
+    func run() throws {
+        try apvt.run(json: output.json) {
+            let runs = Flight.all().filter { flight in app.map(flight.matches) ?? true }
+            guard let flight = runs.first(where: \.crashed) else {
+                var why = "no app with the agent has crashed since the agent recorded it (the flight files keep a day)"
+                if let last = runs.first {
+                    why = "the last run of \(last.app) (pid \(last.pid)) " + (last.running ? "is still running" : last.exited ? "exited without crashing" : "ended without crashing (killed, or relaunched)")
+                }
+                throw APVTError(.usage, "no crash recorded\(app.map { " for \($0)" } ?? "")", why: why,
+                                fix: ["apvt logs --level error   # if it is still running", "apvt launch <app>   # crashes are recorded for apps started with the agent"])
+            }
+            var report = CrashReport.find(pid: flight.pid, since: flight.start, appImage: flight.executable)
+            // The system writes its report a few seconds after the crash.
+            let deadline = Date().addingTimeInterval(min(wait, max(0, 20 - Date().timeIntervalSince(flight.modified))))
+            while report == nil, Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.5)
+                report = CrashReport.find(pid: flight.pid, since: flight.start, appImage: flight.executable)
+            }
+            if output.json {
+                printJSON(CrashJSON(app: flight.app, pid: flight.pid, crashedAt: flight.modified, cause: flight.cause,
+                                    exception: flight.exception, signal: flight.signal?.name, runtimeMessage: flight.runtimeMessage,
+                                    report: report, before: Array(flight.events.suffix(lines)), frames: flight.exceptionStack.isEmpty ? flight.frames : flight.exceptionStack))
+                return 0
+            }
+            if let newer = runs.first, newer.pid != flight.pid {
+                print("note: \(newer.app) ran again since (pid \(newer.pid)\(newer.running ? ", running" : "")); this is the last crash")
+            }
+            print(CrashFormatter.text(flight, report: report, lines: lines))
+            return 0
+        }
+    }
+}
+
+struct CrashJSON: Encodable {
+    var app: String
+    var pid: Int32
+    var crashedAt: Date
+    var cause: String
+    var exception: String?
+    var signal: String?
+    var runtimeMessage: String?
+    var report: CrashReport?
+    var before: [Flight.Event]
+    var frames: [String]
 }

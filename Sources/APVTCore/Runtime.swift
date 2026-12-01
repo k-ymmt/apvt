@@ -229,7 +229,7 @@ public enum LogFormatter {
         case "debug": return 0
         case "info": return 1
         case "stderr": return 2
-        case "error": return 3
+        case "error", "hang": return 3
         case "fault": return 4
         default: return 2
         }
@@ -249,6 +249,10 @@ extension RuntimeSummary {
             notes.append("network: \(rules) apvt net rule\(rules == 1 ? " is" : "s are") active, so some responses are mocked or changed: apvt net rules")
         }
         if logErrors > 0 { notes.append("logs: the app logged \(logErrors) error\(logErrors == 1 ? "" : "s") since launch: apvt logs --level error") }
+        if let hangs, hangs > 0 {
+            let longest = String(format: "%.1f", Double(longestHangMs ?? 0) / 1000)
+            notes.append("hangs: the main thread was blocked \(hangs == 1 ? "once" : "\(hangs) times") for a second or more (longest \(longest)s), where: apvt logs --level hang")
+        }
         return notes
     }
 }
@@ -264,6 +268,16 @@ extension Session {
         public var covered: Bool = false
         /// Seconds until the screen settled after the tap; nil: it had not after the timeout.
         public var settledAfter: Double?
+    }
+
+    /// iOS: a SwiftUI button, toggle or link outside a list cell takes taps through gesture
+    /// containers that a synthesized touch does not reach; it is pressed as VoiceOver presses it.
+    public static func pressedThroughAccessibility(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot) -> Bool {
+        guard s.snapshot.platform == Snapshot.iOSSimulator else { return false }
+        let controls: Set<String> = ["Button", "Toggle", "Link", "NavigationLink", "Menu", "Stepper", "Picker"]
+        let chain = [entry.ref] + entry.ancestors.reversed()
+        guard let control = chain.lazy.map({ s[$0] }).prefix(8).first(where: { $0.node.source == .swiftui && controls.contains($0.node.type) }) else { return false }
+        return !control.ancestors.contains { s[$0].node.type.contains("Cell") }
     }
 
     /// Whether the view hit carries an identifier other than the node's (`… #other …`).
@@ -309,7 +323,11 @@ extension Session {
         var request = AgentRequest(cmd: "tap", window: target.window)
         request.x = x
         request.y = y
-        if fallback { request.method = "fallback" }
+        if fallback {
+            request.method = "fallback"
+        } else if Self.pressedThroughAccessibility(entry, in: s) {
+            request.method = "activate"
+        }
         let data: Data
         do {
             data = try connection.platform.rawRequest(request, to: connection.agent)
@@ -322,8 +340,7 @@ extension Session {
         }
         guard let response = try? JSONDecoder().decode(AgentTapResponse.self, from: data) else {
             if !connection.platform.ping(connection.agent, timeout: 2) {
-                throw APVTError(.agent, "\(connection.agent.title) stopped answering after the tap",
-                                why: "the app most likely crashed in the code the tap ran", fix: ["apvt crash   # what happened"])
+                throw Session.stoppedAnswering(connection.agent, after: "the tap", why: "the app most likely crashed or froze in the code the tap ran")
             }
             throw APVTError(.agent, "\(connection.agent.title): the agent did not tap", why: String(decoding: data.prefix(300), as: UTF8.self))
         }
@@ -336,8 +353,8 @@ extension Session {
         if connection.platform.ping(connection.agent, timeout: 3) {
             if let settled = try? settled(connection, window: target.window, timeout: 5), settled.settled { settledAfter = settled.seconds }
         } else {
-            throw APVTError(.agent, "\(connection.agent.title) stopped answering after the tap on \(Describe.node(entry))",
-                            why: "the app most likely crashed in the code the tap ran", fix: ["apvt crash   # what happened"])
+            throw Session.stoppedAnswering(connection.agent, after: "the tap on \(Describe.node(entry))",
+                                           why: "the app most likely crashed or froze in the code the tap ran")
         }
         var report = TapReport(node: Describe.node(entry), x: x, y: y, method: response.method ?? "?", hit: response.hit, settledAfter: settledAfter)
         report.covered = Self.covered(identifier: entry.node.identifier, hit: response.hit)

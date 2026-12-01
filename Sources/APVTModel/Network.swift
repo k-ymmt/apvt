@@ -170,14 +170,17 @@ public struct NetCommand: Codable, Sendable {
     /// `list`, `clear`, `add` (rule), `remove` (rule ids; empty: all), `record` (on/off).
     public var action: String
     public var rule: NetRule?
+    /// add: several rules at once, in order (`apvt net replay`).
+    public var rules: [NetRule]?
     public var ids: [Int]?
     public var on: Bool?
     /// list: only exchanges after this id.
     public var after: Int?
 
-    public init(action: String, rule: NetRule? = nil, ids: [Int]? = nil, on: Bool? = nil, after: Int? = nil) {
+    public init(action: String, rule: NetRule? = nil, rules: [NetRule]? = nil, ids: [Int]? = nil, on: Bool? = nil, after: Int? = nil) {
         self.action = action
         self.rule = rule
+        self.rules = rules
         self.ids = ids
         self.on = on
         self.after = after
@@ -241,8 +244,14 @@ public struct RuntimeSummary: Codable, Sendable {
     public var pending: Int
     public var rules: Int
     public var logErrors: Int
+    /// Times the main thread did not answer for a second or more (agents from before 0.6: nil).
+    public var hangs: Int?
+    public var longestHangMs: Int?
 
-    public init(requests: Int, failed: Int, httpErrors: Int, pending: Int, rules: Int, logErrors: Int) {
+    public init(requests: Int, failed: Int, httpErrors: Int, pending: Int, rules: Int, logErrors: Int,
+                hangs: Int? = nil, longestHangMs: Int? = nil) {
+        self.hangs = hangs
+        self.longestHangMs = longestHangMs
         self.requests = requests
         self.failed = failed
         self.httpErrors = httpErrors

@@ -19,14 +19,115 @@ struct Net: ParsableCommand {
           apvt net rewrite /api/items --set 'items[0].title="Long title"'
           apvt net fail /api/feed --error offline --times 1
           apvt net rules · apvt net remove 2 · apvt net remove (all)
+          apvt net save feed.har · apvt net replay feed.har --strict   (the same data, no server)
         A URL pattern is a substring of the URL, a pattern with * wildcards, or re:<regex>. \
         After adding a rule, make the app send the request again (pull to refresh, navigate, \
         or apvt launch to restart it) and look: apvt inspect, apvt screenshot. \
         APVT_NET=0 in the app's environment keeps the agent out of its network.
         """,
-        subcommands: [List.self, Show.self, Mock.self, Fail.self, Rewrite.self, Rules.self, Remove.self, Clear.self, Record.self],
+        subcommands: [List.self, Show.self, Mock.self, Fail.self, Rewrite.self, Rules.self, Remove.self, Clear.self, Record.self, Save.self, Replay.self],
         defaultSubcommand: List.self
     )
+
+    struct Save: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "save", abstract: "Write the app's requests and responses to a HAR file (as browsers and proxies export).",
+            discussion: """
+            Bodies are kept up to 256 KB (text) as the agent recorded them. Authorization, \
+            Cookie and API key headers are hidden unless --reveal.
+              apvt net save feed.har                   everything since launch
+              apvt net save feed.har --grep /api/      only the API
+            Later: apvt net replay feed.har brings the same answers back without the server.
+            """)
+        @Argument(help: ArgumentHelp("The file to write.", valueName: "file.har"))
+        var file: String
+        @Option(help: ArgumentHelp("Only URLs containing this text.", valueName: "text"))
+        var grep: String?
+        @Option(help: ArgumentHelp("Only requests after this id.", valueName: "id"))
+        var after: Int?
+        @Flag(help: "Keep secret header values.")
+        var reveal = false
+        @OptionGroup var target: TargetOptions
+
+        func run() throws {
+            try apvt.run(json: false) {
+                let (response, agent) = try Session.net(target.target, NetCommand(action: "list", after: after))
+                var list = response.exchanges.filter(\.finished)
+                if let grep { list = list.filter { $0.url.localizedCaseInsensitiveContains(grep) } }
+                guard !list.isEmpty else {
+                    throw APVTError(.usage, "\(agent.title): no finished request\(grep.map { " with \"\($0)\" in its URL" } ?? "") to save",
+                                    fix: ["apvt net   # what the app sent", "make the app load the screen again, then apvt net save \(file)"])
+                }
+                let data = try HAR.encode(list, reveal: reveal, version: APVT.configuration.version)
+                do { try data.write(to: URL(fileURLWithPath: file)) } catch {
+                    throw APVTError(.io, "could not write \(file)", why: error.localizedDescription)
+                }
+                let cut = list.filter { $0.responseBody?.truncated == true }.count
+                let binary = list.filter { $0.responseBody.map { $0.text == nil && $0.size > 0 } ?? false }.count
+                var line = "saved \(list.count) request\(list.count == 1 ? "" : "s") of \(agent.title) to \(file) (\(NetFormatter.size(data.count)))"
+                if cut + binary > 0 { line += "; \(cut + binary) without a whole text body (binary or over 256 KB): replay leaves them to the network" }
+                print(line)
+                print("next: apvt net replay \(file) [--strict]   # the same answers, without the server")
+                return 0
+            }
+        }
+    }
+
+    struct Replay: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "replay", abstract: "Answer the app's requests from a HAR file: one mock rule per saved response.",
+            discussion: """
+            A HAR from apvt net save, a browser, Proxyman or Charles. Each response becomes a \
+            mock rule for its method and exact URL; a URL saved several times answers in the \
+            saved order, then keeps the last answer. Binary and cut bodies are left to the network.
+              apvt net replay feed.har && apvt launch <app>      start the screen from the file
+              apvt net replay feed.har --strict                  and fail every other request
+              apvt net replay export.har --only 'https://api.example.com/*'
+            Undo: apvt net remove (all rules) · apvt net rules lists them.
+            """)
+        @Argument(help: ArgumentHelp("The HAR file.", valueName: "file.har"))
+        var file: String
+        @Option(help: ArgumentHelp("Only URLs matching this pattern (substring, * wildcards, re:).", valueName: "pattern"))
+        var only: String?
+        @Flag(help: "Fail every request the file does not answer (as offline), so nothing reaches the network.")
+        var strict = false
+        @Flag(help: "Answer after as long as each response took when it was saved.")
+        var timing = false
+        @Flag(help: "Remove the rules there are first.")
+        var replace = false
+        @OptionGroup var target: TargetOptions
+
+        func run() throws {
+            try apvt.run(json: false) {
+                let data: Data
+                do { data = try Data(contentsOf: URL(fileURLWithPath: file)) } catch {
+                    throw APVTError(.io, "could not read \(file)", why: error.localizedDescription)
+                }
+                let entries: [HAR.Entry]
+                do { entries = try HAR.read(data) } catch {
+                    throw APVTError(.usage, "\(file): \(error)", fix: ["apvt net save <file.har>   # write one from the app"])
+                }
+                let plan = HAR.plan(entries, only: only, timing: timing, strict: strict)
+                guard !plan.rules.isEmpty else {
+                    throw APVTError(.usage, "\(file): nothing to replay (\(entries.count) entries\(only.map { ", none matching \($0)" } ?? ""), \(plan.skipped.count) binary or cut)")
+                }
+                if replace { _ = try Session.net(target.target, NetCommand(action: "remove", ids: [])) }
+                let (response, agent) = try Session.net(target.target, NetCommand(action: "add", rules: plan.rules))
+                let first = response.rules.count - plan.rules.count + 1
+                let ids = response.rules.suffix(plan.rules.count).map(\.id)
+                var line = "\(agent.title): \(plan.rules.count - (strict ? 1 : 0)) mock rule\(plan.rules.count == 1 ? "" : "s") for \(plan.urls) URL\(plan.urls == 1 ? "" : "s") from \(file)"
+                if strict { line += ", and a last rule that fails every other request" }
+                print(line + " (rules \(ids.first ?? first)–\(ids.last ?? first))")
+                for (entry, why) in plan.skipped.prefix(5) { print("  left to the network: \(entry.method) \(entry.url) (\(why))") }
+                if plan.skipped.count > 5 { print("  … \(plan.skipped.count - 5) more left to the network") }
+                if response.rules.count > plan.rules.count, !replace {
+                    print("note: \(response.rules.count - plan.rules.count) earlier rule(s) come first and win where they match (--replace removes them)")
+                }
+                print("next: apvt launch <app> (or reload the screen), then apvt net to see the answers marked [rule N: mock] · undo: apvt net remove")
+                return 0
+            }
+        }
+    }
 
     struct List: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "list", abstract: "The requests the app made, oldest first.")
@@ -318,7 +419,7 @@ struct Logs: ParsableCommand {
 
     @Option(help: ArgumentHelp("From when: 30s, 5m, 2h (ago), an ISO 8601 date, or launch.", valueName: "when"))
     var since = "launch"
-    @Option(help: ArgumentHelp("At least this level: debug, info, notice, error, fault.", valueName: "level"))
+    @Option(help: ArgumentHelp("At least this level: debug, info, notice, error, fault; or hang (main thread hangs only).", valueName: "level"))
     var level: String?
     @Option(help: ArgumentHelp("Only lines containing this text (any case).", valueName: "text"))
     var grep: String?
@@ -335,14 +436,18 @@ struct Logs: ParsableCommand {
                 throw APVTError(.usage, "--since \(since): not a time", fix: ["--since 30s · --since 5m · --since launch · --since 2026-12-02T10:00:00Z"])
             }
             let minimum = try level.map { name -> Int in
-                guard ["debug", "info", "notice", "default", "error", "fault"].contains(name) else {
-                    throw APVTError(.usage, "--level \(name): debug, info, notice, error or fault")
+                guard ["debug", "info", "notice", "default", "error", "fault", "hang"].contains(name) else {
+                    throw APVTError(.usage, "--level \(name): debug, info, notice, error, fault or hang")
                 }
                 return LogFormatter.rank(name)
             }
             let (response, agent) = try Session.logs(target.target, LogsCommand(since: LogFormatter.since(since), system: system))
             var lines = response.lines
-            if let minimum { lines = lines.filter { LogFormatter.rank($0.level) >= minimum } }
+            if level == "hang" {
+                lines = lines.filter { $0.level == "hang" }
+            } else if let minimum {
+                lines = lines.filter { LogFormatter.rank($0.level) >= minimum }
+            }
             if let grep { lines = lines.filter { $0.message.localizedCaseInsensitiveContains(grep) || ($0.subsystem ?? "").localizedCaseInsensitiveContains(grep) } }
             let total = lines.count
             if last > 0, lines.count > last { lines = Array(lines.suffix(last)) }

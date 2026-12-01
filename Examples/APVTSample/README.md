@@ -14,5 +14,6 @@ directly with `-screen <name>`: `xcrun simctl launch booted dev.apvt.sample -scr
 | settings | — (a Form) | nothing |
 | feed | — (vertical and horizontal ScrollViews) | nothing |
 | network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`; `-api <url>` for another) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
+| trouble | — (buttons that freeze the main thread for 2 s, crash with a Swift runtime error, raise an NSException) | `apvt tap '#freeze'` then `apvt logs --level hang`; `apvt tap '#crash-swift'` then `apvt crash` |
 
 `project.yml` generates the Xcode project: `xcodegen generate`.

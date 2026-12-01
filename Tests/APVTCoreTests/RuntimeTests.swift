@@ -122,4 +122,54 @@ struct RuntimeTests {
         let back = try AgentWire.runtimeDecoder().decode(LogLine.self, from: AgentWire.runtimeEncoder().encode(line))
         #expect(abs(back.date.timeIntervalSince1970 - 1.234) < 0.0005)
     }
+
+    @Test func harSavesAndReplaysInOrder() throws {
+        var first = exchange(1)
+        first.url = "https://x.dev/api/feed?page=1"
+        var second = exchange(2)
+        second.url = first.url
+        second.responseBody = NetBody(Data(#"{"page":2}"#.utf8), contentType: "application/json", limit: 1000)
+        var image = exchange(3)
+        image.url = "https://x.dev/a.png"
+        image.responseBody = NetBody(Data([0xff, 0xd8, 0xff, 0x00]), contentType: "image/png", limit: 1000)
+        let failed = exchange(4, error: "NSURLErrorDomain -1009: offline")
+        let data = try HAR.encode([first, second, image, failed], reveal: false, version: "test")
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(text.contains("(hidden by apvt; apvt net save --reveal keeps it)") && !text.contains("abcdefghijklmnop"))
+        #expect(text.contains(#""name" : "page""#))
+
+        let entries = try HAR.read(data)
+        #expect(entries.count == 4)
+        #expect(entries[2].skip != nil && entries[3].failed)
+        let plan = HAR.plan(entries, only: nil, timing: true, strict: true)
+        #expect(plan.urls == 2 && plan.skipped.count == 1)
+        // The same URL twice: the first answer once, then the second from then on.
+        #expect(plan.rules.map(\.times) == [1, nil, nil, nil])
+        #expect(plan.rules[0].url == #"re:^https://x\.dev/api/feed\?page=1$"#)
+        #expect(NetRule.match(pattern: plan.rules[0].url, url: first.url) && !NetRule.match(pattern: plan.rules[0].url, url: first.url + "0"))
+        #expect(plan.rules[1].body == #"{"page":2}"# && plan.rules[1].delayMs == 42 && plan.rules[1].status == 200)
+        #expect(plan.rules[2].action == .fail && plan.rules[3].url == "*" && plan.rules[3].error == "offline")
+    }
+
+    @Test func harFromABrowserOrAProxy() throws {
+        let har = #"""
+        {"log":{"version":"1.2","entries":[{"time":12.6,"request":{"method":"get","url":"https://api.dev/me"},
+         "response":{"status":200,"headers":[{"name":":status","value":"200"},{"name":"Content-Type","value":"application/json"},
+         {"name":"Content-Encoding","value":"gzip"},{"name":"Content-Length","value":"999"}],
+         "content":{"size":11,"mimeType":"application/json","text":"eyJhIjogMX0=","encoding":"base64"}}}]}}
+        """#
+        let entries = try HAR.read(Data(har.utf8))
+        #expect(entries.count == 1)
+        let e = try #require(entries.first)
+        #expect(e.method == "GET" && e.url == "https://api.dev/me" && e.status == 200 && e.ms == 13 && e.skip == nil && !e.failed)
+        #expect(e.headers == ["Content-Type": "application/json"] && e.text == #"{"a": 1}"#)
+        #expect(throws: HAR.ReadError.self) { try HAR.read(Data(#"{"a":1}"#.utf8)) }
+    }
+
+    @Test func aTapThatLandsOnAnotherControlIsCalledOut() {
+        #expect(Session.covered(identifier: "appkit-manage", hit: #"NSButton #appkit-upgrade "Upgrade""#))
+        #expect(!Session.covered(identifier: "reload", hit: #"CellHostingView #reload"#))
+        #expect(!Session.covered(identifier: "reload", hit: "CellHostingView<ModifiedContent<…>>"))
+        #expect(!Session.covered(identifier: nil, hit: #"NSButton #x"#))
+    }
 }

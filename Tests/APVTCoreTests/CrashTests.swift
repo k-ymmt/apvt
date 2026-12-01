@@ -1,0 +1,96 @@
+import APVTCore
+import APVTModel
+import Foundation
+import Testing
+
+@Suite("apvt crash: the flight file, the system's report, what is printed")
+struct CrashTests {
+    /// As Agent/Shared/CrashMonitor.swift writes it for a Swift runtime error.
+    static let flight = """
+    apvt-flight 1
+    app dev.apvt.sample
+    exe APVTSample
+    pid 7113
+    start 1000.000
+    out 9.583 froze for 2 s
+    hang 9.588 1610 APVTSample.debug.dylib`TroubleScreen.freeze() + 52 | SwiftUI`ButtonAction.callAsFunction() + 308
+    net 10.100 3 GET 503 120 https://x.dev/api/feed
+    out 12.382 about to read item 5
+    signal - 5 SIGTRAP
+    errtail
+    Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range
+    frames
+    0   APVTAgent.dylib   0x0000000100001000 $s9APVTAgent7Signals + 12
+    1   APVTSample.debug.dylib   0x0000000100a1b2c3 $s10APVTSample12TroubleScreenV4bodyQrvg + 356
+
+    """
+
+    /// The parts of an .ips report apvt reads: a header line, then the report.
+    static let report = """
+    {"app_name":"APVTSample","bug_type":"309"}
+    {"pid":7113,"procName":"APVTSample","procPath":"/Sim/APVTSample.app/APVTSample","faultingThread":0,
+     "exception":{"type":"EXC_BREAKPOINT","signal":"SIGTRAP"},
+     "usedImages":[{"name":"libswiftCore.dylib","path":"/usr/lib/swift/libswiftCore.dylib"},
+                   {"name":"APVTSample.debug.dylib","path":"/Sim/APVTSample.app/APVTSample.debug.dylib"}],
+     "threads":[{"triggered":true,"queue":"com.apple.main-thread","frames":[
+       {"imageIndex":0,"symbol":"_assertionFailure(_:_:file:line:flags:)","symbolLocation":196},
+       {"imageIndex":1,"symbol":"closure #2 in TroubleScreen.body.getter","symbolLocation":356,"sourceFile":"TroubleScreen.swift","sourceLine":15}]}]}
+    """
+
+    @Test func theFlightFileSaysWhatKilledTheApp() throws {
+        let flight = try #require(Flight.parse(Self.flight, path: "/tmp/f", modified: Date(timeIntervalSince1970: 1012.4)))
+        #expect(flight.app == "dev.apvt.sample" && flight.executable == "APVTSample" && flight.pid == 7113)
+        #expect(flight.crashed && flight.signal?.name == "SIGTRAP" && flight.signal?.number == 5)
+        #expect(flight.runtimeMessage == "Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range")
+        #expect(flight.cause == "Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range (SIGTRAP)")
+        #expect(flight.frames.count == 2 && flight.events.map(\.kind) == ["out", "hang", "net", "out"])
+        #expect(flight.title == "APVTSample (dev.apvt.sample, pid 7113)")
+        #expect(flight.matches("dev.apvt.sample") && flight.matches("7113") && !flight.matches("other"))
+        // A run that was killed (a relaunch) is not a crash.
+        let killed = try #require(Flight.parse("apvt-flight 1\napp a\npid 1\nstart 1\nout 0.1 hi\n", path: "/tmp/g", modified: Date()))
+        #expect(!killed.crashed && killed.cause == "no crash recorded")
+        #expect(Flight.parse("something else", path: "/tmp/h", modified: Date()) == nil)
+    }
+
+    @Test func anUncaughtExceptionIsTheCause() throws {
+        let text = "apvt-flight 1\napp a\nexe A\npid 2\nstart 1\nexception 3.000 NSRangeException: index 7 beyond bounds\nstack 3.000 0 CoreFoundation __boundsFail | 1 A closure\nsignal - 6 SIGABRT\nframes\n"
+        let flight = try #require(Flight.parse(text, path: "/tmp/e", modified: Date()))
+        #expect(flight.cause == "uncaught exception NSRangeException: index 7 beyond bounds")
+        #expect(flight.exceptionStack == ["0 CoreFoundation __boundsFail", "1 A closure"])
+    }
+
+    @Test func theSystemReportGivesTheAppsLine() throws {
+        let (pid, report) = try #require(CrashReport.parse(Self.report, path: "/r.ips", appImage: "APVTSample"))
+        #expect(pid == 7113 && report.exceptionType == "EXC_BREAKPOINT" && report.queue == "com.apple.main-thread")
+        #expect(report.frames.map(\.app) == [false, true])
+        #expect(report.frames[1].file == "TroubleScreen.swift" && report.frames[1].line == 15)
+
+        let flight = try #require(Flight.parse(Self.flight, path: "/tmp/f", modified: Date()))
+        let text = CrashFormatter.text(flight, report: report)
+        #expect(text.hasPrefix("APVTSample (dev.apvt.sample, pid 7113) crashed 0s ago, "))
+        #expect(text.contains("cause: Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range (SIGTRAP) · EXC_BREAKPOINT"))
+        #expect(text.contains("where: APVTSample.debug.dylib`closure #2 in TroubleScreen.body.getter + 356 (TroubleScreen.swift:15)"))
+        #expect(text.contains("  ▸ 1 APVTSample.debug.dylib`closure #2"))
+        #expect(text.contains("+9.588s HANG main thread blocked 1610ms in APVTSample.debug.dylib`TroubleScreen.freeze() + 52"))
+        #expect(text.contains("+10.100s net #3 GET 503 120ms https://x.dev/api/feed"))
+    }
+
+    @Test func withoutTheSystemReportTheAgentsFramesAreUsed() throws {
+        let flight = try #require(Flight.parse(Self.flight, path: "/tmp/f", modified: Date()))
+        let text = CrashFormatter.text(flight, report: nil)
+        #expect(text.contains("where: APVTSample.debug.dylib`$s10APVTSample12TroubleScreenV4bodyQrvg + 356"))
+        #expect(text.contains("the system's report is not written yet"))
+    }
+
+    @Test func swiftUIButtonsOnIOSArePressedThroughAccessibility() throws {
+        let profile = try Fixture.snapshot("profile")
+        let buttons = profile.entries.filter { $0.node.type == "Button" && $0.node.source == .swiftui }
+        #expect(!buttons.isEmpty)
+        for button in buttons {
+            let inCell = button.ancestors.contains { profile[$0].node.type.contains("Cell") }
+            #expect(Session.pressedThroughAccessibility(button, in: profile) == !inCell)
+        }
+        let mac = try Fixture.macSnapshot("profile")
+        #expect(mac.entries.allSatisfy { !Session.pressedThroughAccessibility($0, in: mac) })
+    }
+}

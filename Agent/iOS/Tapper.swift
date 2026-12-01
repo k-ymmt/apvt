@@ -23,6 +23,11 @@ enum Tapper {
             let point = CGPoint(x: x - window.frame.minX, y: y - window.frame.minY)
             guard let hit = window.hitTest(point, with: nil) else { continue }
             let target = describe(hit)
+            // A SwiftUI control outside a list takes taps through gesture containers a synthesized
+            // touch does not reach: it is pressed through accessibility, as VoiceOver would.
+            if request.method == "activate", let element = accessibilityElement(at: screenPoint, in: window), element.accessibilityActivate() {
+                return AgentTapResponse(ok: true, method: "accessibility activation", hit: target)
+            }
             if request.method != "fallback", let touch = Touch(window: window, point: point, view: hit) {
                 touch.send()
                 return AgentTapResponse(ok: true, method: "touch", hit: target)
@@ -51,6 +56,38 @@ enum Tapper {
         return nil
     }
 
+    /// The deepest accessibility element whose frame holds the point (screen coordinates):
+    /// SwiftUI's elements are not views, they hang off the hosting view.
+    static func accessibilityElement(at point: CGPoint, in window: UIWindow) -> NSObject? {
+        var best: (NSObject, CGFloat)?
+        func visit(_ object: NSObject, depth: Int) {
+            guard depth < 40 else { return }
+            var children: [NSObject] = []
+            if let view = object as? UIView {
+                if view.isHidden || view.alpha < 0.01 { return }
+                children = view.subviews
+            }
+            if let elements = object.accessibilityElements as? [NSObject] {
+                children += elements
+            } else {
+                let count = object.accessibilityElementCount()
+                if count != NSNotFound, count > 0 {
+                    for i in 0..<min(count, 500) { if let e = object.accessibilityElement(at: i) as? NSObject { children.append(e) } }
+                }
+            }
+            if object.isAccessibilityElement {
+                let frame = object.accessibilityFrame
+                if frame.contains(point) {
+                    let area = frame.width * frame.height
+                    if best == nil || area <= best!.1 { best = (object, area) }
+                }
+            }
+            for child in children { visit(child, depth: depth + 1) }
+        }
+        visit(window, depth: 0)
+        return best?.0
+    }
+
     /// Public API only.
     private static func fallback(hit: UIView, window: UIWindow, point: CGPoint) -> String? {
         if let control = ancestor(hit, UIControl.self), control.isEnabled {
@@ -75,9 +112,11 @@ enum Tapper {
             collection.delegate?.collectionView?(collection, didSelectItemAt: path)
             return "collection selection"
         }
+        let screen = CGPoint(x: point.x + window.frame.minX, y: point.y + window.frame.minY)
+        if let element = accessibilityElement(at: screen, in: window), element.accessibilityActivate() { return "accessibility activation" }
         var v: UIView? = hit
         while let current = v {
-            if current.accessibilityActivate() { return "accessibilityActivate" }
+            if current.accessibilityActivate() { return "accessibility activation" }
             v = current.superview
         }
         return nil
@@ -104,6 +143,11 @@ private final class Touch {
         Private.call(touch, "setView:", view)
         Private.callPointBool(touch, "_setLocationInWindow:resetPrevious:", point, true)
         Private.callInt(touch, "setTapCount:", 1)
+        // The finger of the HID event: UIKit's gesture environment pairs touches with it.
+        Private.callInt(touch, "_setPathIndex:", HID.fingerIndex)
+        Private.callInt(touch, "_setPathIdentity:", HID.fingerIdentity)
+        Private.callInt(touch, "_setSenderID:", Int(bitPattern: UInt(HID.senderID)))
+        Private.callInt(touch, "_setType:", 0)
         Private.callBool(touch, "setIsTap:", true)
         Private.callBool(touch, "_setIsFirstTouchForView:", true)
         Private.call(touch, "setGestureView:", view)
@@ -138,12 +182,17 @@ private enum HID {
                                              Double, Double, Double, Double, Double, Bool, Bool, UInt32) -> UnsafeMutableRawPointer?
     typealias Append = @convention(c) (UnsafeMutableRawPointer, UnsafeMutableRawPointer, UInt32) -> Void
     typealias SetInteger = @convention(c) (UnsafeMutableRawPointer, UInt32, Int) -> Void
+    typealias SetSender = @convention(c) (UnsafeMutableRawPointer, UInt64) -> Void
+    static let senderID: UInt64 = 0x0000_0001_2345_6789
+    static let fingerIndex = 1
+    static let fingerIdentity = 2
 
     nonisolated(unsafe) static let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW)
     nonisolated(unsafe) static let createDigitizer = symbol("IOHIDEventCreateDigitizerEvent", CreateDigitizer.self)
     nonisolated(unsafe) static let createFinger = symbol("IOHIDEventCreateDigitizerFingerEvent", CreateFinger.self)
     nonisolated(unsafe) static let append = symbol("IOHIDEventAppendEvent", Append.self)
     nonisolated(unsafe) static let setInteger = symbol("IOHIDEventSetIntegerValue", SetInteger.self)
+    nonisolated(unsafe) static let setSender = symbol("IOHIDEventSetSenderID", SetSender.self)
 
     static var available: Bool { createDigitizer != nil && createFinger != nil && append != nil }
 
@@ -159,9 +208,10 @@ private enum HID {
         let range: UInt32 = 0x1, touch: UInt32 = 0x2
         let handType: UInt32 = 3
         guard let hand = createDigitizer(kCFAllocatorDefault, time, handType, 0, 0, touch, 0, 0, 0, 0, 0, 0, false, touching, 0),
-              let finger = createFinger(kCFAllocatorDefault, time, 1, 2, range | touch, Double(point.x), Double(point.y), 0, 0, 0, touching, touching, 0) else { return nil }
+              let finger = createFinger(kCFAllocatorDefault, time, UInt32(fingerIndex), UInt32(fingerIdentity), range | touch, Double(point.x), Double(point.y), 0, 0, 0, touching, touching, 0) else { return nil }
         // kIOHIDEventFieldDigitizerIsDisplayIntegrated: a touch screen, not a trackpad.
         setInteger?(hand, 0x000B_0019, 1)
+        setSender?(hand, senderID)
         append(hand, finger, 0)
         return hand
     }

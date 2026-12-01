@@ -129,6 +129,10 @@ public enum Session {
 
     private static func notRunning(_ searched: [any Platform], _ target: Target) throws -> APVTError {
         let what = target.app.map { "\($0) is not running with the agent" } ?? "no app with the apvt agent is running"
+        if let crash = Flight.recentCrash(app: target.app) {
+            return APVTError(.environment, what, why: CrashFormatter.short(crash),
+                             fix: ["apvt crash   # the cause, the line, what came just before", "apvt launch \(crash.app)   # after the fix"])
+        }
         if searched.count == 1 {
             let explanation = try searched[0].explainNoAgent(app: target.app, device: target.device)
             return APVTError(.environment, what, why: explanation.why, fix: explanation.fix + ["apvt status   # shows setup, running apps and their agents"])
@@ -210,6 +214,17 @@ public enum Session {
         }
     }
 
+    /// The app stopped answering after a tap or typing: what the flight file says, when it crashed.
+    static func stoppedAnswering(_ agent: RunningAgent, after: String, why: String) -> APVTError {
+        Thread.sleep(forTimeInterval: 0.3)
+        if let crash = Flight.recentCrash(app: "\(agent.pid)", within: 60) {
+            return APVTError(.agent, "\(agent.title) crashed after \(after)", why: crash.cause,
+                             fix: ["apvt crash   # where, and what came just before"])
+        }
+        return APVTError(.agent, "\(agent.title) stopped answering after \(after)", why: why,
+                         fix: ["apvt crash   # if it crashed", "apvt logs --level hang   # if it is frozen (it answers again once the main thread is free)"])
+    }
+
     public static func save(_ snapshot: Snapshot, to path: String) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -240,10 +255,8 @@ extension Session {
         guard let response = try? JSONDecoder().decode(AgentTypeResponse.self, from: data) else {
             // Typing (above all --submit) can run app code that crashes before the agent answers.
             if !platform.ping(agent, timeout: 2) {
-                throw APVTError(.agent, "\(agent.title) stopped answering while typing",
-                                why: "the app most likely crashed or froze in code that the text or Return triggered (an .onSubmit, a delegate, a binding).",
-                                fix: ["look at the app (a screenshot, Xcode's console or the crash log) for the reason",
-                                      "apvt status   # the app is gone from the list if it crashed"])
+                throw Session.stoppedAnswering(agent, after: "typing",
+                                               why: "the app most likely crashed or froze in code that the text or Return triggered (an .onSubmit, a delegate, a binding).")
             }
             let message = (try? JSONDecoder().decode(AgentErrorResponse.self, from: data))?.error ?? String(decoding: data, as: UTF8.self)
             throw APVTError(.agent, "\(agent.title): the agent did not type", why: message, fix: [platform.rebuildAdvice])

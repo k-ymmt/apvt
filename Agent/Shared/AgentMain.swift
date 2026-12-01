@@ -38,6 +38,8 @@ enum APVTAgent {
         swiftUIDebug = true
         ConstraintMonitor.install()
         LogMonitor.install()
+        CrashMonitor.install()
+        PlatformMonitors.install()
         NetworkMonitor.install()
         AgentServer.start()
     }

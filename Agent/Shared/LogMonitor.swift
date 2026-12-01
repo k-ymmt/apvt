@@ -24,6 +24,8 @@ enum LogMonitor {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var lines: [LogLine] = []
+    /// The read end of the pipe in front of stderr (-1: not copied).
+    nonisolated(unsafe) static var stderrReader: Int32 = -1
 
     static func install() {
         _ = startedAt
@@ -43,6 +45,7 @@ enum LogMonitor {
         guard dup2(ends[1], fd) >= 0 else { close(original); close(ends[0]); close(ends[1]); return }
         close(ends[1])
         let reader = ends[0]
+        if fd == STDERR_FILENO { stderrReader = reader }
         let thread = Thread {
             var pending = Data()
             var buffer = [UInt8](repeating: 0, count: 16384)
@@ -74,8 +77,17 @@ enum LogMonitor {
         thread.start()
     }
 
+    /// A line of the agent's own: a hang of the main thread.
+    static func note(level: String, _ text: String) {
+        lock.lock(); defer { lock.unlock() }
+        lines.append(LogLine(date: Date(), level: level, message: text))
+        if lines.count > keep { lines.removeFirst(lines.count - keep) }
+    }
+
     private static func record(_ text: String, level: String) {
         guard !text.isEmpty, !text.contains("[apvt-agent]") else { return }
+        // The runtime's notes about duplicate classes in system frameworks are not the app's.
+        if !text.hasPrefix("objc[") { CrashMonitor.output(level, text) }
         lock.lock(); defer { lock.unlock() }
         lines.append(LogLine(date: Date(), level: level, message: text))
         if lines.count > keep { lines.removeFirst(lines.count - keep) }
@@ -165,9 +177,12 @@ enum LogMonitor {
     /// snapshot: the count is kept up to date on a background queue (a few seconds after
     /// launch, then after each snapshot) and the snapshot takes the latest.
     static func errorCount() -> Int {
+        lock.lock()
+        let noted = lines.filter { $0.level == "error" }.count
+        lock.unlock()
         countLock.lock(); defer { countLock.unlock() }
         refreshCount()
-        return countedErrors
+        return countedErrors + noted
     }
 
     /// Call with countLock held.
