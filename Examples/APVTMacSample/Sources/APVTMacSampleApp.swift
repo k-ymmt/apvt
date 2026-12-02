@@ -22,7 +22,7 @@ struct APVTMacSampleApp: App {
 }
 
 enum Screen: String, CaseIterable, Identifiable {
-    case profile, pricing, badge, header, form, appkit, settings, feed, network, trouble
+    case profile, pricing, badge, header, form, appkit, settings, feed, network, trouble, perf
 
     /// Every screen is laid out in a window of this fixed content size.
     static let windowWidth: CGFloat = 420
@@ -42,6 +42,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .feed: "Feed (clean)"
         case .network: "Network (clean once loaded)"
         case .trouble: "Trouble (hangs and crashes)"
+        case .perf: "Perf (slow and wasted bodies)"
         }
     }
 
@@ -57,6 +58,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .feed: FeedScreen()
         case .network: NetworkScreen()
         case .trouble: TroubleScreen()
+        case .perf: PerfScreen()
         }
     }
 }

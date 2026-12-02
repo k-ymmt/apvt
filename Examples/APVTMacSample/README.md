@@ -16,6 +16,7 @@ to make, plus screens that are right, each in a fixed 420x520pt window. Open one
 | feed | — (vertical and horizontal ScrollViews) | nothing |
 | network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
 | trouble | — (buttons that freeze the main thread for 2 s, crash with a Swift runtime error, raise an NSException) | `apvt tap '#freeze'` then `apvt logs --level hang`; `apvt tap '#crash-swift'` then `apvt crash` |
+| perf | — (not layout: a counter that ticks 10×/s, 20 rows that take the whole `ObservableObject` but show a property that never changes, a row that takes the value, a view whose body works ~30 ms, flipped every second and by `#toggle-slow`) | `apvt perf`: slow-body SlowSummary, over-invalidation ModelRow, slow-frames; `apvt perf -- apvt tap '#toggle-slow'` |
 
 The iOS sample's header and form plant `unsafe-area` and `small-target`; those rules are off on
 macOS, so the two screens here plant what a Mac window gets wrong instead.

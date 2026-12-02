@@ -207,7 +207,13 @@ enum AgentServer {
         DispatchQueue.main.sync {
             MainActor.assumeIsolated {
                 let start = Date()
-                defer { if !runsAppCode { CrashMonitor.agentWorked(Date().timeIntervalSince(start)) } }
+                let clock = PerfMonitor.now()
+                defer {
+                    if !runsAppCode {
+                        CrashMonitor.agentWorked(Date().timeIntervalSince(start))
+                        PerfMonitor.agentWorked(from: clock)
+                    }
+                }
                 do { return .success(try body()) } catch let failure as AgentFailure { return .failure(failure) } catch {
                     return .failure(AgentFailure("\(error)"))
                 }
@@ -264,8 +270,11 @@ enum AgentServer {
         case "logs":
             let command = decodePayload(LogsCommand.self, request) ?? LogsCommand()
             return (try? AgentWire.runtimeEncoder().encode(LogMonitor.entries(command))) ?? errorData("encode failed")
+        case "perf":
+            let command = decodePayload(PerfCommand.self, request) ?? PerfCommand(action: "status")
+            return (try? AgentWire.runtimeEncoder().encode(PerfMonitor.handle(command))) ?? errorData("encode failed")
         default:
-            return errorData("unknown cmd \(request.cmd) (ping, snapshot, swiftui-raw, methods, type, screenshot, tap, net, logs)")
+            return errorData("unknown cmd \(request.cmd) (ping, snapshot, swiftui-raw, methods, type, screenshot, tap, net, logs, perf)")
         }
     }
 

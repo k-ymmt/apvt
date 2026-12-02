@@ -23,7 +23,7 @@ extension Session {
         return (response, agent)
     }
 
-    private static func payloadRequest<T: Encodable>(_ target: Target, cmd: String, payload: T) throws -> (Data, RunningAgent) {
+    static func payloadRequest<T: Encodable>(_ target: Target, cmd: String, payload: T) throws -> (Data, RunningAgent) {
         let connection = try connect(target)
         let text = String(decoding: try AgentWire.runtimeEncoder().encode(payload), as: UTF8.self)
         do {

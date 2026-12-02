@@ -75,6 +75,7 @@ apvt screenshot shot.png   # issues outlined and labelled @N
 apvt rules                 # what inspect checks and how to fix each
 apvt type "Buy eggs" --submit   # type into the focused text field (tap it first)
 apvt crash                 # why the app crashed: cause, file:line, what came just before
+apvt perf                  # SwiftUI bodies evaluated too often or too slowly, and late frames
 apvt flow flows/checkout.yml    # run the launch / tap / type / check steps in a file: ✓ / ✗ per step
 apvt launch-env            # env vars that make an Xcode-launched app load the agent
 apvt status                # simulators, and the apps (simulator and macOS) that have the agent
@@ -251,6 +252,42 @@ says it crashed, and `apvt status` lists crashes of the last hour. On macOS, App
 exception raised in an action and lets the app go on: it is logged as an error line.
 `APVT_CRASH=0` leaves signals and exceptions alone; `APVT_HANG_MS` changes the hang threshold.
 
+### Performance
+
+`apvt perf` measures a window of the running app: how often each SwiftUI view type's body was
+evaluated and how long it took (from SwiftUI's own AttributeGraph profiler), and the interval
+before each frame. The host adds it up per view type and says what looks wrong:
+
+```text
+$ apvt perf                          # the next 3 s (--for 10); or: apvt perf -- apvt tap '#refresh'
+perf: APVTMacSample (dev.apvt.macsample, pid 70732), 3.3s
+frames: 190, every 16.7 ms (60 Hz), 3 slow (over 33 ms), worst 50 ms at +1.83s
+bodies: 464 evaluations, 112 ms (all SwiftUI updates: 3307, 146 ms)
+  updates  inst  ms/upd  total ms  same  view
+      300    20    0.01       2.1  100%  ModelRow [index 0–19]
+       31     1    0.05       1.7    0%  CounterLabel
+       15     1    0.10       1.5    0%  PerfScreen
+        3     1    34.7       104    0%  SlowSummary
+        3     1    0.09      0.27    0%  SlowHost
+  … 9 SwiftUI types, 112 updates (--all)
+findings:
+  slow-body SlowSummary: body takes 35 ms per evaluation (3×, 104 ms in all), more than a frame at 60 Hz
+    fix: move the work out of body (sorting, formatting, decoding, images): do it once in the model or a .task and keep the result in state; body should only build views
+  over-invalidation ModelRow: all 20 instances evaluated 300× with the same result 100% of the time: likely invalidated by state they do not show
+    fix: pass ModelRow the values it shows instead of a whole ObservableObject, or make the model @Observable so a view updates only for the properties it reads; or split the state
+  slow-frames 3 slow frames (over 33 ms, worst 50 ms) at +0.76s +1.83s +2.88s; SlowSummary's body (35 ms × 3) is the likely cause
+```
+
+`apvt perf -- <command>` measures while the command runs and 0.5 s after (`apvt …` runs this
+apvt: a tap, a flow); `apvt perf start` … `apvt perf stop` measures around anything.
+`--top N` rows, `--all` adds SwiftUI's own types, `--json` the aggregated report, `--save f.json`
+the measurement (type names and counts only; `apvt perf report f.json` prints it again). Only types defined in the app bundle are listed
+and judged. `same` is the share of evaluations whose result did not change: exact on macOS,
+approximate in the simulator, so over-invalidation is a hint to check, not a verdict. Frames
+delayed while apvt itself read the screen (`--settle`, `inspect`) are left out.
+AttributeGraph is private API: on an OS without `AGGraphStartProfiling` and
+`AGGraphArchiveJSON`, `apvt perf` says it cannot measure. More in [docs/perf.md](docs/perf.md).
+
 ### Launching
 
 `apvt launch` terminates a running instance first, so the app always starts with the current
@@ -356,6 +393,11 @@ Contrast is not checked.
   `backtrace_symbols_fd` only; a watchdog thread pings the main queue and, when it does not
   answer, suspends the main thread for a moment to walk its frame pointers. Time the agent
   itself spends on the main thread (snapshots) is not counted as a hang.
+- **Performance.** `apvt perf` calls AttributeGraph's `AGGraphResetProfile`,
+  `AGGraphStartProfiling` and `AGGraphStopProfiling` (looked up with `dlsym`), then
+  `AGGraphArchiveJSON`, reads the body nodes' counts from the archive in the app's tmp folder
+  and deletes it (it holds the app's data). A display link on the main run loop times frames.
+  Nothing is loaded or running until the first `apvt perf`.
 - **Agent ↔ host.** A unix socket under `/tmp/apvt-<uid>/` (the simulator shares the host's
   filesystem); named pipes there for a sandboxed macOS app. The agent collects; the host judges.
 - **Platforms.** `Platform` (`Sources/APVTCore/Platform/Platform.swift`) is the seam: injection,
@@ -363,16 +405,16 @@ Contrast is not checked.
   The snapshot model (`Sources/APVTModel`) has nothing iOS-specific.
 
 Measurements behind these choices: [docs/ios-simulator.md](docs/ios-simulator.md),
-[docs/macos.md](docs/macos.md).
+[docs/macos.md](docs/macos.md), [docs/perf.md](docs/perf.md).
 
 ## Layout
 
 ```
 Sources/APVTModel/   snapshot model, wire protocol, SwiftUI debug-data parser (host + agent)
 Sources/APVTCore/    host: platforms, agent build, analysis, selectors, assertions, output,
-                     xcodebuild (Build.swift), HAR, crash reports
+                     xcodebuild (Build.swift), HAR, crash reports, perf aggregation
 Sources/apvt/        command line
-Agent/Shared/        in-app agent: entry point, server, network, logs, crashes and hangs (every platform)
+Agent/Shared/        in-app agent: entry point, server, network, logs, crashes and hangs, perf (every platform)
 Agent/iOS/           in-app agent, UIKit side: collection, typing, taps (built for the simulator by the host)
 Agent/macOS/         in-app agent, AppKit side (built for macOS by the host)
 Agent/Loader/        launchd loader (iOS Simulator)

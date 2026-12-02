@@ -44,7 +44,7 @@ public enum AgentWire {
 }
 
 public struct AgentRequest: Codable, Sendable {
-    /// `ping`, `snapshot`, `swiftui-raw`, `methods`, `type`, `screenshot`, `net`, `logs`.
+    /// `ping`, `snapshot`, `swiftui-raw`, `methods`, `type`, `screenshot`, `net`, `logs`, `perf`.
     public var cmd: String
     /// Echoed before the answer on the pipe transport.
     public var id: String?
@@ -58,7 +58,7 @@ public struct AgentRequest: Codable, Sendable {
     public var text: String?
     public var replace: Bool?
     public var submit: Bool?
-    /// For `net` and `logs`: a `NetCommand` / `LogsCommand` as JSON text.
+    /// For `net`, `logs` and `perf`: a `NetCommand` / `LogsCommand` / `PerfCommand` as JSON text.
     public var payload: String?
     /// For `tap`: the point, in the snapshot's coordinates (the screen; macOS: the window).
     public var x: Double?

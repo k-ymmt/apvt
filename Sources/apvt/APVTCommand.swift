@@ -24,6 +24,8 @@ struct APVT: ParsableCommand {
                                   apvt net mock|fail|rewrite <url> changes them
           apvt crash              why the app crashed: cause, file:line, what
                                   came just before
+          apvt perf [-- cmd]      SwiftUI bodies evaluated too often or too
+                                  slowly, and late frames
           apvt flow f.yml         run the launch / tap / type / check steps in a
                                   file again after each fix: ✓ / ✗ per step
 
@@ -34,9 +36,9 @@ struct APVT: ParsableCommand {
         More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
         (SKILL.md for coding agents) · apvt <command> --help
         """,
-        version: "0.7.0",
+        version: "0.8.0",
         subcommands: [Run.self, FlowCommand.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
+                      Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Perf.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
 
@@ -116,6 +118,21 @@ struct Guide: ParsableCommand {
                                    just before. After tap or type, a crash is said at
                                    once; a command that finds the app gone says so.
 
+        PERFORMANCE (SwiftUI)
+          apvt perf                the next 3 s (--for N): frames (slow: over 33 ms),
+                                   the app's view types by body evaluations
+                                   (updates, instances, ms per update, share with
+                                   the same result) and findings: slow-body,
+                                   over-invalidation, slow-frames, each with a fix
+          apvt perf -- apvt tap '#refresh'
+                                   while a command runs (a tap, a flow), +0.5 s
+          apvt perf start · apvt perf stop
+                                   around anything
+          --top N, --all (SwiftUI's own types too), --json, --save f.json
+          (apvt perf report f.json prints it again).
+          Reads SwiftUI's AttributeGraph profiler (private API); "same" is exact
+          on macOS, approximate in the simulator: findings are hints.
+
         SELECTORS (query, assert, tree --root)
           @12   #identifier   text:Sub   text="Exact text"   type:Button
           role:control   type:Text,text:Inbox (terms joined by commas)
@@ -150,7 +167,7 @@ struct Skill: ParsableCommand {
     static let markdown = """
     ---
     name: apvt
-    description: See and fix layout bugs of a running iOS Simulator or macOS app (cut off, truncated, overlapping, clipped, too small, broken Auto Layout), and see or mock its HTTP requests and logs, with the apvt command line. Use when a SwiftUI, UIKit or AppKit screen looks wrong, after changing UI code, when asked to check a screen, or to try a screen with other server data.
+    description: See and fix layout bugs of a running iOS Simulator or macOS app (cut off, truncated, overlapping, clipped, too small, broken Auto Layout), see or mock its HTTP requests and logs, and find SwiftUI views that re-evaluate too often or too slowly, with the apvt command line. Use when a SwiftUI, UIKit or AppKit screen looks wrong or feels slow, after changing UI code, when asked to check a screen, or to try a screen with other server data.
     ---
 
     # apvt
@@ -218,6 +235,17 @@ struct Skill: ParsableCommand {
       printed and requested just before. `apvt tap` / `apvt type` say at once when the app crashed.
     - `apvt logs --level hang` — the main thread blocked for a second or more, and in which of
       the app's functions.
+
+    ## Performance (SwiftUI)
+
+    - `apvt perf` — measures 3 s (`--for N`): slow frames, the app's view types by body
+      evaluations, and findings with fixes: `slow-body` (a body slower than a frame),
+      `over-invalidation` (many instances re-evaluated with the same result: pass values or use
+      @Observable), `slow-frames` (and the likely body).
+    - `apvt perf -- apvt tap '#refresh'` measures while a command runs; `apvt perf start` /
+      `apvt perf stop` around anything. Fix, `apvt run`, measure again and compare.
+    - The counts come from a private SwiftUI API: treat over-invalidation as a hint (exact on
+      macOS, approximate in the simulator).
 
     ## What it does not check
 

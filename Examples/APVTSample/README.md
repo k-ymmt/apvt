@@ -15,5 +15,6 @@ directly with `-screen <name>`: `xcrun simctl launch booted dev.apvt.sample -scr
 | feed | — (vertical and horizontal ScrollViews) | nothing |
 | network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`; `-api <url>` for another) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
 | trouble | — (buttons that freeze the main thread for 2 s, crash with a Swift runtime error, raise an NSException) | `apvt tap '#freeze'` then `apvt logs --level hang`; `apvt tap '#crash-swift'` then `apvt crash` |
+| perf | — (not layout: a counter that ticks 10×/s, 20 rows that take the whole `ObservableObject` but show a property that never changes, a row that takes the value, a view whose body works ~30 ms, flipped every second and by `#toggle-slow`) | `apvt perf`: slow-body SlowSummary, over-invalidation ModelRow, slow-frames; `apvt perf -- apvt tap '#toggle-slow'` |
 
 `project.yml` generates the Xcode project: `xcodegen generate`.

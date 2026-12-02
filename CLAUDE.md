@@ -30,7 +30,9 @@ apvt setup && xcrun simctl launch booted dev.apvt.sample -screen profile && apvt
 Screens: profile, pricing, badge, header, form, uikit (planted defects), settings, feed (clean:
 must report nothing), network (clean once loaded; serve `Examples/api` with
 `python3 -m http.server 18765` and try `apvt net` / `apvt logs` on it), trouble (hangs and
-crashes on purpose: `apvt tap '#crash-swift'` then `apvt crash`). After changing collection or analysis, re-record the fixtures as described
+crashes on purpose: `apvt tap '#crash-swift'` then `apvt crash`), perf (`apvt perf` must report
+slow-body SlowSummary, over-invalidation ModelRow and slow-frames; the fixtures `perf-*.json`
+are re-recorded as `PerfTests.swift` says). After changing collection or analysis, re-record the fixtures as described
 in `Tests/APVTCoreTests/Support.swift` and keep `AnalyzerTests.expected` exact.
 
 ## Verifying against a macOS app
@@ -42,7 +44,7 @@ apvt launch <dir>/Build/Products/Debug/APVTMacSample.app -- -screen profile && a
 ```
 
 Screens: profile, pricing, badge, header, form, appkit (planted defects), settings, feed, network (clean),
-trouble. `apvt run` in the sample's folder builds and launches it in one step.
+trouble, perf. `apvt run` in the sample's folder builds and launches it in one step.
 The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.macExpected`.
 `SwiftUIDebugParser` and the analyzer are shared: after changing either, check both samples.
 
@@ -64,5 +66,9 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
 - `apvt flow` (`Sources/APVTCore/Flow.swift`) runs each step as its own apvt process in the
   flow file's folder; it only parses, adds `--app`/`--device`/`--platform`, and summarizes.
   Example flows in `Examples/*/flows/` are parsed by `FlowTests`; run them after changing taps.
+- `apvt perf`: the agent (`Agent/Shared/PerfMonitor.swift`, frame clocks in `Agent/*/PerfPlatform.swift`)
+  drives AttributeGraph's profiler through dlsym and sends type names and counts only (archive
+  node values are app data); aggregation and findings are `Sources/APVTCore/Perf.swift`.
+  Nothing perf-related may run before the first `perf` request. See docs/perf.md.
 - New platforms implement `Platform`; nothing above it may assume iOS. Rules that differ per
   platform (off by default, wording) are decided in `Analyzer(for:)` / `Rule`, not in the agent.

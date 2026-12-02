@@ -1,0 +1,1572 @@
+{
+  "agentWork" : [
+
+  ],
+  "archiveMs" : 141,
+  "bodies" : [
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Content",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Content",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "OnPlatformContainerSelectionModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<Label>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<PlatformItemListButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<PlatformFallbackButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<Label>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PlatformItemKeepsMenuPresentedModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<Text>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "WindowGroupMenuItem",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "LabelGroup<Label>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "OpenItemComtent",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "CloseWindowButtons",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Content",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Content",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Content",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "OnPlatformContainerSelectionModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<Label>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<PlatformItemListButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<PlatformFallbackButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<Label>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PlatformItemKeepsMenuPresentedModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<Text>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "LabelGroup<Label>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Content",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "SheetPresentationModifier<Item, ModifiedContent<VStack<TupleView<(Text, Text, ModifiedContent<ModifiedContent<ModifiedContent<ModifiedContent<Button<Text>, _EnvironmentKeyWritingModifier<Optional<KeyboardShortcut>>>, ViewInputFlagModifier<HasKeyboardShortcut>>, _TraitWritingModifier<KeyboardShortcutPickerOptionTraitKey>>, AccessibilityAttachmentModifier>)>>, _PaddingLayout>, NullSheetAnchor<Key>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "LazyView<ModifiedContent<RootView, _FrameLayout>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "RootModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "MacWindowControlElement",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "WindowControl",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "ThemeWidgetLiftedPresentationModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "ThemeWidgetView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "FlexGestureModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "FlexEffectModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "MacWindowControlElement",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "WindowControl",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "ThemeWidgetLiftedPresentationModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "ThemeWidgetView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "FlexGestureModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "FlexEffectModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "MacWindowControlElement",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "WindowControl",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "ThemeWidgetLiftedPresentationModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "ThemeWidgetView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "FlexGestureModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "FlexEffectModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 15,
+      "modifier" : false,
+      "ms" : 1.1215833333333334,
+      "type" : "SystemScrollViewContainer<ModifiedContent<ModifiedContent<VStack<TupleView<(CounterLabel, SlowHost, Text, ForEach<Range<Int>, Int, ModelRow>, ValueRow)>>, _FlexFrameLayout>, _PaddingLayout>>",
+      "updates" : 15
+    },
+    {
+      "changes" : 15,
+      "modifier" : false,
+      "ms" : 0.15716666666666668,
+      "type" : "ScrollView<ModifiedContent<ModifiedContent<VStack<TupleView<(CounterLabel, SlowHost, Text, ForEach<Range<Int>, Int, ModelRow>, ValueRow)>>, _FlexFrameLayout>, _PaddingLayout>>",
+      "updates" : 15
+    },
+    {
+      "changes" : 15,
+      "modifier" : true,
+      "ms" : 0.17991666666666667,
+      "type" : "InnerModifier",
+      "updates" : 15
+    },
+    {
+      "changes" : 15,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 1.4694166666666666,
+      "type" : "PerfScreen",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "ValueRow",
+      "updates" : 0
+    },
+    {
+      "changes" : 3,
+      "modifier" : true,
+      "ms" : 0.02554166666666667,
+      "type" : "InnerModifier",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.26945833333333336,
+      "type" : "SlowHost",
+      "updates" : 3
+    },
+    {
+      "changes" : 31,
+      "modifier" : true,
+      "ms" : 0.45962499999999995,
+      "type" : "InnerModifier",
+      "updates" : 31
+    },
+    {
+      "changes" : 31,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 1.694291666666667,
+      "type" : "CounterLabel",
+      "updates" : 31
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "RefreshScopeModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "ResetScrollEnvironmentModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "Button<ModifiedContent<ModifiedContent<ModifiedContent<ModifiedContent<HStack<ModifiedContent<ModifiedContent<Label, _EnvironmentKeyWritingModifier<Optional<Int>>>, _EnvironmentKeyWritingModifier<TextAlignment>>>, _FlexFrameLayout>, StaticIf<InvertedViewInputPredicate<StyleContextAcceptsPredicate<ToolbarStyleContext>>, _EnvironmentKeyWritingModifier<Optional<Font>>, EmptyModifier>>, StaticIf<StyleContextAcceptsPredicate<ToolbarStyleContext>, SymbolOpticalCenteringModifier, EmptyModifier>>, _EnvironmentKeyWritingModifier<BackgroundProminence>>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 3,
+      "modifier" : true,
+      "ms" : 0.06908333333333333,
+      "type" : "OnCommandModifier",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0.024625,
+      "type" : "ButtonFocusInteractionModifier",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.16062500000000002,
+      "type" : "ButtonBehavior<ResolvedButtonStyleBody<DesignLibraryBorderedButtonStyle>>",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.012041666666666668,
+      "type" : "WrappedButtonStyleBody<DesignLibraryBorderedButtonStyle>",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.016125000000000004,
+      "type" : "Button<Label>",
+      "updates" : 3
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "ButtonStyleContainerModifier<DesignLibraryBorderedButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.04670833333333334,
+      "type" : "BorderedButton_Mac",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.015166666666666669,
+      "type" : "Button<Label>",
+      "updates" : 3
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<BorderedButtonStyle_Mac>",
+      "updates" : 0
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.014625,
+      "type" : "Button<Label>",
+      "updates" : 3
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<BorderedButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.017458333333333336,
+      "type" : "Button<Label>",
+      "updates" : 3
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<PlatformFallbackButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.02729166666666667,
+      "type" : "Button<Label>",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "ms" : 0.17212500000000006,
+      "type" : "Button<Text>",
+      "updates" : 3
+    },
+    {
+      "changes" : 3,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 104.00654166666668,
+      "type" : "SlowSummary",
+      "updates" : 3
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 0",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.36625,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 1",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.12066666666666667,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 2",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.099125,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 3",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.09216666666666666,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 4",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.09175000000000001,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 5",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.09158333333333334,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 6",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08841666666666667,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 7",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08804166666666667,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 8",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08662500000000001,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 9",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.09050000000000001,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 10",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08820833333333335,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 11",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08858333333333333,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 12",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.09058333333333335,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 13",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08745833333333333,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 14",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08929166666666667,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 15",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.09070833333333334,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 16",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08558333333333334,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 17",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08666666666666667,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 18",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08558333333333334,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 19",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.08458333333333333,
+      "type" : "ModelRow",
+      "updates" : 15
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "MacPushButton<ModifiedContent<ModifiedContent<ModifiedContent<ModifiedContent<HStack<ModifiedContent<ModifiedContent<Label, _EnvironmentKeyWritingModifier<Optional<Int>>>, _EnvironmentKeyWritingModifier<TextAlignment>>>, _FlexFrameLayout>, StaticIf<InvertedViewInputPredicate<StyleContextAcceptsPredicate<ToolbarStyleContext>>, _EnvironmentKeyWritingModifier<Optional<Font>>, EmptyModifier>>, StaticIf<StyleContextAcceptsPredicate<ToolbarStyleContext>, SymbolOpticalCenteringModifier, EmptyModifier>>, _EnvironmentKeyWritingModifier<BackgroundProminence>>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "PositionStrokeShapeView<ResolvedControlBorderShape, ControlBorderShapeStyle, FillShapeView<ResolvedControlBorderShape, AnyShapeStyle, FillShapeView<ResolvedControlBorderShape, AnyShapeStyle, FillShapeView<ResolvedControlBorderShape, AnyShapeStyle, _ShapeView<ResolvedControlBorderShape, AnyShapeStyle>>>>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "MacControlFill<ResolvedControlBorderShape>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "PushButtonFill<ResolvedControlBorderShape>",
+      "updates" : 0
+    }
+  ],
+  "frames" : [
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.03158695809543133
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.048252958338707685
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.06491895811632276
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.08158495835959911
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.09825095813721418
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.11491695838049054
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.1315829581581056
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.14824895793572068
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.16491495817899704
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.1815809579566121
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.19824695819988847
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.21491295797750354
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.2315789582207799
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.24824495799839497
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.2649109582416713
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.2815769580192864
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.29824295826256275
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.3149089580401778
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.3315749582834542
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.34824095806106925
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.3649069583043456
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.3815729580819607
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.39823895832523704
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.4149049581028521
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.43157095834612846
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.44823695812374353
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.4649029583670199
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.48156895814463496
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.4982349583879113
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.5149009581655264
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.5315669579431415
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.5482329581864178
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.5648989579640329
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.5815649582073092
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.5982309579849243
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.6148969582282007
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.6315629580058157
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.6482289582490921
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.6648949580267072
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.6815609582699835
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.6982269580475986
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.714892958290875
+    },
+    {
+      "ms" : 47.15941660106182,
+      "t" : 0.7620523748919368
+    },
+    {
+      "ms" : 19.504583440721035,
+      "t" : 0.7815569583326578
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.7982229581102729
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.8148889583535492
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.8315549581311643
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.8482209583744407
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.8648869581520557
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.8815529579296708
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.8982189581729472
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.9148849579505622
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.9315509581938386
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.9482169579714537
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.96488295821473
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 0.9815489579923451
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 0.9982149582356215
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.0148809580132365
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.0315469582565129
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.048212958034128
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.0648789582774043
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.0815449580550194
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.0982109582982957
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.1148769580759108
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.1315429583191872
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.1482089580968022
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.1648749583400786
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.1815409581176937
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.19820695836097
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.214872958138585
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.2315389583818614
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.2482049581594765
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.2648709579370916
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.281536958180368
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.298202957957983
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.3148689582012594
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.3315349579788744
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.3482009582221508
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.3648669579997659
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.3815329582430422
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.3981989580206573
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.4148649582639337
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.4315309580415487
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.448196958284825
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.4648629580624402
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.4815289583057165
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.4981949580833316
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.514860958326608
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.531526958104223
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.5481929583474994
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.5648589581251144
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.5815249583683908
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.5981909581460059
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.6148569583892822
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.6315229581668973
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.6481889579445124
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.6648549581877887
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.6815209579654038
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.6981869582086802
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.7148529579862952
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.7315189582295716
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.7481849580071867
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.764850958250463
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.781516958028078
+    },
+    {
+      "ms" : 49.998000264167786,
+      "t" : 1.8315149582922459
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.848180958069861
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.8648469583131373
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.8815129580907524
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.8981789583340287
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.9148449581116438
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.9315109583549201
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.9481769581325352
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 1.9648429583758116
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.9815089581534266
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 1.9981749579310417
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.014840958174318
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.031506957951933
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.0481729581952095
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.0648389579728246
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.081504958216101
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.098170957993716
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.1148369582369924
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.1315029580146074
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.148168958257884
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.164834958035499
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.181500958278775
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.1981669580563903
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.2148329582996666
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.2314989580772817
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.248164958320558
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.264830958098173
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.2814969583414495
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.2981629581190646
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.314828958362341
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.331494958139956
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.3481609583832324
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.3648269581608474
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.3814929579384625
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.398158958181739
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.414824957959354
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.4314909582026303
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.4481569579802454
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.4648229582235217
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.481488958001137
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.498154958244413
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.514820958022028
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.5314869582653046
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.5481529580429196
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.564818958286196
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.581484958063811
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.5981509583070874
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.6148169580847025
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.631482958327979
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.648148958105594
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.6648149583488703
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.6814809581264853
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.6981469583697617
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.7148129581473768
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.731478957924992
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.748144958168268
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.7648109579458833
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.7814769581891596
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.7981429579667747
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.814808958210051
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.831474957987666
+    },
+    {
+      "ms" : 48.72283339500427,
+      "t" : 2.8801977913826704
+    },
+    {
+      "ms" : 17.941166646778584,
+      "t" : 2.898138958029449
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.9148049582727253
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.9314709580503404
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.9481369582936168
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.964802958071232
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 2.981468958314508
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 2.9981349580921233
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.0148009583353996
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.0314669581130147
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.048132958356291
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.064798958133906
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.0814649583771825
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.0981309581547976
+    },
+    {
+      "ms" : 16.796833369880915,
+      "t" : 3.1149277915246785
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.1315937913022935
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.14825979154557
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.164925791323185
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.1815917915664613
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.1982577913440764
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.2149237915873528
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.231589791364968
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.248255791608244
+    },
+    {
+      "ms" : 16.66599977761507,
+      "t" : 3.2649217913858593
+    },
+    {
+      "ms" : 16.666000243276358,
+      "t" : 3.2815877916291356
+    }
+  ],
+  "ok" : true,
+  "running" : false,
+  "seconds" : 3.292410969734192,
+  "startedAt" : 1796191684820.919,
+  "totals" : {
+    "changes" : 1599,
+    "graphs" : 1,
+    "ms" : 146.111875,
+    "updates" : 3307
+  }
+}

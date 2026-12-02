@@ -1,0 +1,1380 @@
+{
+  "agentWork" : [
+
+  ],
+  "archiveMs" : 2590,
+  "bodies" : [
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "RootView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "LazyView<RootView>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "RootModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "NavigationStack<NavigationPath, ModifiedContent<ModifiedContent<ModifiedContent<ModifiedContent<_ConditionalContent<_ConditionalContent<_ConditionalContent<_ConditionalContent<ProfileScreen, PricingScreen>, _ConditionalContent<BadgeScreen, HeaderScreen>>, _ConditionalContent<_ConditionalContent<FormScreen, ModifiedContent<UIKitScreen, _SafeAreaRegionsIgnoringLayout>>, _ConditionalContent<SettingsScreen, FeedScreen>>>, _ConditionalContent<_ConditionalContent<NetworkScreen, TroubleScreen>, PerfScreen>>, TransactionalPreferenceTransformModifier<NavigationTitleKey>>, _PreferenceTransformModifier<ToolbarKey>>, TransactionalPreferenceTransformModifier<NavigationTitleKey>>, _PreferenceTransformModifier<ToolbarKey>>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 17,
+      "modifier" : false,
+      "ms" : 0.5528333333333334,
+      "type" : "SystemScrollViewContainer<ModifiedContent<ModifiedContent<VStack<TupleView<(CounterLabel, SlowHost, Text, ForEach<Range<Int>, Int, ModelRow>, ValueRow)>>, _FlexFrameLayout>, _PaddingLayout>>",
+      "updates" : 17
+    },
+    {
+      "changes" : 17,
+      "modifier" : false,
+      "ms" : 0.08979166666666667,
+      "type" : "ScrollView<ModifiedContent<ModifiedContent<VStack<TupleView<(CounterLabel, SlowHost, Text, ForEach<Range<Int>, Int, ModelRow>, ValueRow)>>, _FlexFrameLayout>, _PaddingLayout>>",
+      "updates" : 17
+    },
+    {
+      "changes" : 17,
+      "modifier" : true,
+      "ms" : 0.07745833333333334,
+      "type" : "InnerModifier",
+      "updates" : 17
+    },
+    {
+      "changes" : 17,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.4704166666666666,
+      "type" : "PerfScreen",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "NavigationSearchColumnModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "NavigationStackRootDecoratingModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "NavigationStackRepresentableRoot",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "NavigationCommonModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "OpacityButtonHighlightModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "AccessibilityButtonBorderModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "ButtonFocusInteractionModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.13725,
+      "type" : "ButtonBehavior<ResolvedButtonStyleBody<BorderlessButtonStyleBase>>",
+      "updates" : 4
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.022708333333333334,
+      "type" : "WrappedButtonStyleBody<BorderlessButtonStyleBase>",
+      "updates" : 4
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.011833333333333335,
+      "type" : "Button<Label>",
+      "updates" : 4
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "ButtonStyleContainerModifier<BorderlessButtonStyleBase>",
+      "updates" : 0
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.012041666666666668,
+      "type" : "Button<Label>",
+      "updates" : 4
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<BorderlessButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.011875,
+      "type" : "Button<Label>",
+      "updates" : 4
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<ConditionallyBorderedStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.014625,
+      "type" : "Button<Label>",
+      "updates" : 4
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "PrimitiveButtonStyleContainerModifier<PlatformFallbackButtonStyle>",
+      "updates" : 0
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.02525,
+      "type" : "Button<Label>",
+      "updates" : 4
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "ms" : 0.12045833333333333,
+      "type" : "Button<Text>",
+      "updates" : 4
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 133.878125,
+      "type" : "SlowSummary",
+      "updates" : 4
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "GlassContainerEffectsView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "_GlassContainerStorageView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "_GlassEffectContainer<Tree<_LayoutRoot<NavigationBarPlatterLayout>, ForEach<Array<PlatterItemWrapper>, ID, NavigationBarPlatterView>>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "NavigationBarPlatterContent",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "NavigationColumnModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "NavigationBackgroundReaderModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0,
+      "type" : "ValueRow",
+      "updates" : 0
+    },
+    {
+      "changes" : 4,
+      "modifier" : true,
+      "ms" : 0.026958333333333334,
+      "type" : "InnerModifier",
+      "updates" : 4
+    },
+    {
+      "changes" : 4,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.17962500000000003,
+      "type" : "SlowHost",
+      "updates" : 4
+    },
+    {
+      "changes" : 33,
+      "modifier" : true,
+      "ms" : 0.226625,
+      "type" : "InnerModifier",
+      "updates" : 33
+    },
+    {
+      "changes" : 33,
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 1.227833333333333,
+      "type" : "CounterLabel",
+      "updates" : 33
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "RefreshScopeModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "ResetScrollEnvironmentModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 0",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.3341666666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 1",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.06079166666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 2",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04979166666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 3",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.046375,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 4",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.044416666666666674,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 5",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.043208333333333335,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 6",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04329166666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 7",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04270833333333334,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 8",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04279166666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 9",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04129166666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 10",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04191666666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 11",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04120833333333334,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 12",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04191666666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 13",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04079166666666667,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 14",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04175,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 15",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04125,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 16",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.041958333333333334,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 17",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.041416666666666664,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 18",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.039,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "hint" : "index 19",
+      "modifier" : false,
+      "module" : "app",
+      "ms" : 0.04008333333333334,
+      "type" : "ModelRow",
+      "updates" : 17
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "GlassContainerEffectsView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "module" : "swiftui",
+      "ms" : 0,
+      "type" : "_GlassContainerStorageView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "FloatingToolbarPlacedContent",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "_GlassEffectContainer<Tree<_LazyLayoutRoot_V1<LazyToolbarLayout>, FloatingToolbarPlacedContent>>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "ToolbarDimmingOverlay",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "FloatingToolbarContent",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "ToolbarItemPlacer<FloatingToolbarResolver>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "FloatingToolbar",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : true,
+      "ms" : 0,
+      "type" : "SearchToolbarTransactionModifier",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "FloatingBarContentView",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "ToolbarMetricsComputer<FloatingBarContentView>",
+      "updates" : 0
+    },
+    {
+      "changes" : 0,
+      "modifier" : false,
+      "ms" : 0,
+      "type" : "FloatingBarContainer",
+      "updates" : 0
+    }
+  ],
+  "frames" : [
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.026172750163823366
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.04283941676840186
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.059506083372980356
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.07617274997755885
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.09283941704779863
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.10950608365237713
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.12617275025695562
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.14283941686153412
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.1595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.1761727500706911
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.1928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.2095060832798481
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.22617275035008788
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.24283941695466638
+    },
+    {
+      "ms" : 38.68999984115362,
+      "t" : 0.28152941679582
+    },
+    {
+      "ms" : 27.97666657716036,
+      "t" : 0.30950608337298036
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.32617274997755885
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.34283941704779863
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.35950608365237713
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.3761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.3928394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.4095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.4261727500706911
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.4428394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.4595060832798481
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.4761727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.4928394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.5095060835592449
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.5261727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.5428394167684019
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.5595060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.5761727499775589
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.5928394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.6095060836523771
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.6261727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.6428394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.6595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.6761727500706911
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.6928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.7095060832798481
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.7261727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.7428394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.7595060835592449
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.7761727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.7928394167684019
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.8095060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.8261727499775589
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.8428394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.8595060836523771
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.8761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.8928394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.9095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.9261727500706911
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.9428394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.9595060832798481
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 0.9761727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 0.9928394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.0095060835592449
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.0261727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.0428394167684019
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.0595060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.0761727499775589
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.0928394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.1095060836523771
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.1261727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.1428394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.1595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.176172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.1928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.209506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.2261727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.2428394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.2595060835592449
+    },
+    {
+      "ms" : 41.9839583337307,
+      "t" : 1.3014900418929756
+    },
+    {
+      "ms" : 24.682708084583282,
+      "t" : 1.3261727499775589
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.3428394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.3595060836523771
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.3761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.3928394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.4095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.426172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.4428394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.459506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.4761727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.4928394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.5095060835592449
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.5261727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.5428394167684019
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.5595060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.5761727499775589
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.5928394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.6095060836523771
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.6261727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.6428394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.6595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.676172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.6928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.709506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.7261727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.7428394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.7595060835592449
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.7761727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.7928394167684019
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.8095060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.8261727499775589
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.8428394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.8595060836523771
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.8761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.8928394168615341
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.9095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.926172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.9428394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.959506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 1.9761727503500879
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 1.9928394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.009506083559245
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.0261727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.042839416768402
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.0595060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.076172749977559
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.0928394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.109506083652377
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.1261727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.142839416861534
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.1595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.176172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.1928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.209506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.226172750350088
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.2428394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.259506083559245
+    },
+    {
+      "ms" : 52.445500157773495,
+      "t" : 2.3119515837170184
+    },
+    {
+      "ms" : 14.221166260540485,
+      "t" : 2.326172749977559
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.3428394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.359506083652377
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.3761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.392839416861534
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.4095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.426172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.4428394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.459506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.476172750350088
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.4928394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.509506083559245
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.5261727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.542839416768402
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.5595060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.576172749977559
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.5928394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.609506083652377
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.6261727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.642839416861534
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.6595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.676172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.6928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.709506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.726172750350088
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.7428394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.759506083559245
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.7761727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.792839416768402
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.8095060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.826172749977559
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.8428394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.859506083652377
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.8761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.892839416861534
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.9095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.926172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.9428394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.959506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 2.976172750350088
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 2.9928394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.009506083559245
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.0261727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.042839416768402
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.0595060833729804
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.076172749977559
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 3.0928394170477986
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.109506083652377
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.1261727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.142839416861534
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.1595060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.176172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.1928394166752696
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.209506083279848
+    },
+    {
+      "ms" : 16.666667070239782,
+      "t" : 3.226172750350088
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.2428394169546664
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.259506083559245
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.2761727501638234
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.292839416768402
+    },
+    {
+      "ms" : 40.433041751384735,
+      "t" : 3.3332724585197866
+    },
+    {
+      "ms" : 26.233625132590532,
+      "t" : 3.359506083652377
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.3761727502569556
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.392839416861534
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.4095060834661126
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.426172750070691
+    },
+    {
+      "ms" : 16.666666604578495,
+      "t" : 3.4428394166752696
+    }
+  ],
+  "ok" : true,
+  "running" : false,
+  "seconds" : 3.461461067199707,
+  "startedAt" : 1796191715005.142,
+  "totals" : {
+    "changes" : 1715,
+    "graphs" : 1,
+    "ms" : 160.79404166666666,
+    "updates" : 3856
+  }
+}
