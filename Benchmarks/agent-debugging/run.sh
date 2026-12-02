@@ -1,5 +1,5 @@
 #!/bin/zsh
-# usage: run.sh <ios|mac> <apvt|noapvt> <trial>
+# usage: run.sh <ios|ios2|perf|mac> <apvt|apvt2|noapvt> <trial>
 set -u
 B=${0:A:h}
 PLAT=$1 COND=$2 T=$3
@@ -9,7 +9,7 @@ rm -rf $DIR; mkdir -p $B/runs $B/results
 ls $B/templates/$PLAT/*.xcodeproj >/dev/null 2>&1 || (cd $B/templates/$PLAT && xcodegen generate -q)
 cp -R $B/templates/$PLAT $DIR
 read A N < $B/sims.txt
-if [[ $PLAT == ios* ]]; then
+if [[ $PLAT == ios* || $PLAT == perf ]]; then
   if [[ $COND == apvt* ]]; then UDID=$A; else UDID=$N; fi
   BUNDLE=dev.bench.shop
   if [[ $PLAT == ios ]]; then SCREEN=checkout
@@ -18,6 +18,12 @@ if [[ $PLAT == ios* ]]; then
 Bug report from QA: \"On iPhone 17 Pro the checkout screen looks broken: things are cut off or overlap, and some controls are hard to use.\"
 
 Find and fix all layout problems on the checkout screen (Sources/). Do not change texts, prices or behaviour."
+  elif [[ $PLAT == perf ]]; then SCREEN=orders
+  PROMPT="You are working on ShopApp, a SwiftUI iOS app in the current directory.
+
+Bug report from users: \"The Orders screen stutters, especially when I flip 'Prices include tax', and my phone gets warm while the screen is open.\"
+
+Make the Orders screen smooth (Sources/). Do not change what it shows: texts, amounts, the live courier distance, or behaviour."
   else SCREEN=order
   PROMPT="You are working on ShopApp, an iOS app in the current directory (the order detail screen is UIKit).
 
@@ -59,6 +65,8 @@ EXTRA_PATH=""
 [[ $COND == noapvt ]] && EXTRA_PATH="$B/noapvt-bin:"
 # apvt2: the apvt built from this checkout (swift build -c release; cp .build/release/apvt newapvt-bin/)
 [[ $COND == apvt2 ]] && EXTRA_PATH="$B/newapvt-bin:"
+# perf needs apvt perf (0.8.0): its apvt condition uses the apvt of this checkout too
+[[ $PLAT == perf && $COND == apvt* ]] && EXTRA_PATH="$B/newapvt-bin:"
 cd $DIR; pkill -x NoteSync
 START=$(date +%s)
 PATH="$EXTRA_PATH$PATH" claude -p "$PROMPT" --model sonnet \

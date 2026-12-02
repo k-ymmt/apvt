@@ -1,0 +1,113 @@
+diff -ru perf/Sources/Models.swift perf-fixed/Sources/Models.swift
+--- perf/Sources/Models.swift	2026-12-02 15:15:45
++++ perf-fixed/Sources/Models.swift	2026-12-02 15:17:47
+@@ -23,6 +23,9 @@
+     /// The courier's live distance, updated 4 times a second while the screen is open.
+     @Published var courierDistance = 2.40
+ 
++    /// The spending summary for each tax setting, computed once.
++    private(set) var stats: [Bool: SpendingStats] = [:]
++
+     static let taxRate = 0.08
+     static let categories = ["Coffee", "Tea", "Brewing gear", "Filters", "Mugs", "Snacks", "Gift cards"]
+ 
+@@ -45,6 +48,7 @@
+             PastOrder(category: Self.categories[Int(next() % UInt64(Self.categories.count))],
+                       amount: Double(next() % 20_000 + 100) / 100, day: Int(next() % 365))
+         }
++        stats = [true: SpendingStats(history, factor: 1 + Self.taxRate), false: SpendingStats(history, factor: 1)]
+     }
+ 
+     func startTracking() async {
+@@ -52,6 +56,26 @@
+             try? await Task.sleep(nanoseconds: 250_000_000)
+             courierDistance = courierDistance <= 0.05 ? 2.40 : courierDistance - 0.01
+         }
++    }
++}
++
++struct SpendingStats: Equatable {
++    let total, median, p90: Double
++    let count: Int
++    let topCategory: String
++    let topValue: Double
++
++    init(_ history: [PastOrder], factor: Double) {
++        let amounts = history.map { $0.amount * factor }.sorted()
++        total = amounts.reduce(0, +)
++        median = amounts[amounts.count / 2]
++        p90 = amounts[amounts.count * 9 / 10]
++        count = amounts.count
++        var byCategory: [String: Double] = [:]
++        for order in history { byCategory[order.category, default: 0] += order.amount * factor }
++        let top = byCategory.max { $0.value < $1.value }!
++        topCategory = top.key
++        topValue = top.value
+     }
+ }
+ 
+diff -ru perf/Sources/OrdersView.swift perf-fixed/Sources/OrdersView.swift
+--- perf/Sources/OrdersView.swift	2026-12-02 15:14:19
++++ perf-fixed/Sources/OrdersView.swift	2026-12-02 15:17:47
+@@ -9,12 +9,12 @@
+                 CourierBanner(distance: store.courierDistance)
+                 Toggle("Prices include tax", isOn: $store.includeTax)
+                     .accessibilityIdentifier("tax-toggle")
+-                SpendingSummary(store: store)
++                SpendingSummary(stats: store.stats[store.includeTax]!)
+                 Text("Recent orders")
+                     .font(.headline)
+                 VStack(spacing: 10) {
+                     ForEach(store.orders) { order in
+-                        OrderRow(store: store, order: order)
++                        OrderRow(includeTax: store.includeTax, order: order)
+                         Divider()
+                     }
+                 }
+@@ -48,25 +48,17 @@
+ }
+ 
+ struct SpendingSummary: View {
+-    @ObservedObject var store: OrderStore
++    let stats: SpendingStats
+ 
+     var body: some View {
+-        let factor = store.includeTax ? 1 + OrderStore.taxRate : 1
+-        let amounts = store.history.map { $0.amount * factor }.sorted()
+-        let total = amounts.reduce(0, +)
+-        let median = amounts[amounts.count / 2]
+-        let p90 = amounts[amounts.count * 9 / 10]
+-        var byCategory: [String: Double] = [:]
+-        for order in store.history { byCategory[order.category, default: 0] += order.amount * factor }
+-        let top = byCategory.max { $0.value < $1.value }!
+-        return VStack(alignment: .leading, spacing: 6) {
++        VStack(alignment: .leading, spacing: 6) {
+             Text("Your spending this year")
+                 .font(.headline)
+-            summaryRow("Total", total.currency)
+-            summaryRow("Orders", amounts.count.formatted())
+-            summaryRow("Median order", median.currency)
+-            summaryRow("90th percentile", p90.currency)
+-            summaryRow("Top category", "\(top.key) · \(top.value.currency)")
++            summaryRow("Total", stats.total.currency)
++            summaryRow("Orders", stats.count.formatted())
++            summaryRow("Median order", stats.median.currency)
++            summaryRow("90th percentile", stats.p90.currency)
++            summaryRow("Top category", "\(stats.topCategory) · \(stats.topValue.currency)")
+         }
+         .padding()
+         .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+@@ -85,11 +77,11 @@
+ }
+ 
+ struct OrderRow: View {
+-    @ObservedObject var store: OrderStore
++    let includeTax: Bool
+     let order: Order
+ 
+     var body: some View {
+-        let price = store.includeTax ? order.amount * (1 + OrderStore.taxRate) : order.amount
++        let price = includeTax ? order.amount * (1 + OrderStore.taxRate) : order.amount
+         HStack(alignment: .top, spacing: 12) {
+             RoundedRectangle(cornerRadius: 8)
+                 .fill(Color.brown.opacity(0.3))

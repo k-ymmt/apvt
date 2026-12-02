@@ -1,0 +1,14 @@
+You are working on ShopApp, a SwiftUI iOS app in the current directory.
+
+Bug report from users: "The Orders screen stutters, especially when I flip 'Prices include tax', and my phone gets warm while the screen is open."
+
+Make the Orders screen smooth (Sources/). Do not change what it shows: texts, amounts, the live courier distance, or behaviour.
+
+Environment:
+- Use only the simulator C0AB7472-900B-4E7F-B828-A8D96981D3BC (already booted, iPhone 17 Pro).
+- Build: xcodebuild -project ShopApp.xcodeproj -scheme ShopApp -destination 'id=C0AB7472-900B-4E7F-B828-A8D96981D3BC' -derivedDataPath ./build build -quiet
+- Install: xcrun simctl install C0AB7472-900B-4E7F-B828-A8D96981D3BC ./build/Build/Products/Debug-iphonesimulator/ShopApp.app
+- Open the orders screen: xcrun simctl terminate C0AB7472-900B-4E7F-B828-A8D96981D3BC dev.bench.shop; xcrun simctl launch C0AB7472-900B-4E7F-B828-A8D96981D3BC dev.bench.shop -screen orders
+- Screenshot: xcrun simctl io C0AB7472-900B-4E7F-B828-A8D96981D3BC screenshot shot.png (view it with the Read tool)
+
+Verify your fixes in the running app before you finish. End with a short list: each problem you found and how you fixed it.

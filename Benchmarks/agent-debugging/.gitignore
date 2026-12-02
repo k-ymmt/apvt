@@ -7,3 +7,4 @@ results/*.stderr
 results/grade-*
 results/wall.txt
 newapvt-bin/
+batch*.log
