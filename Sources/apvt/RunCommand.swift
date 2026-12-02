@@ -95,7 +95,9 @@ struct Tap: ParsableCommand {
         Selectors as in apvt query: @12, #reload, text:Settings, type:Button,text:Save. The \
         middle of the node's visible part is tapped. iOS: a synthesized touch, as a finger's \
         (SwiftUI buttons and gestures, UIKit controls, list rows); macOS: a mouse click posted \
-        to the app's own event queue. No Accessibility permission, no simulator window needed.
+        to the app's own event queue. No Accessibility permission, no simulator window needed. \
+        A toggle, a switch or a row holding one is tapped on its switch, and the tap says \
+        whether it flipped ("switch @30 Switch: off → on").
           apvt tap '#reload' && apvt net --after 2
           apvt tap text:Settings && apvt inspect
         """
@@ -119,6 +121,16 @@ struct Tap: ParsableCommand {
             var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) \(how)"
             if let hit = report.hit { line += " (under it: \(hit))" }
             print(line)
+            if let before = report.switchBefore, let after = report.switchAfter {
+                let name = report.switchNode ?? report.node
+                if before != after {
+                    print("switch \(name): \(before ? "on" : "off") → \(after ? "on" : "off")")
+                } else {
+                    print("warning: switch \(name) is still \(after ? "on" : "off") after the tap (disabled, or the app sets it back) · apvt tap \(selector) --fallback")
+                }
+            } else if report.switchNode != nil || report.switchBefore != nil {
+                print("note: the tap aimed at switch \(report.switchNode ?? report.node), but the agent could not read whether it is on · apvt screenshot shows it")
+            }
             if report.covered, let hit = report.hit {
                 print("warning: the tap landed on \(hit), which covers the node there: it got the tap · apvt inspect shows the overlap")
             }

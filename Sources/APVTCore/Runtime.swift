@@ -268,6 +268,32 @@ extension Session {
         public var covered: Bool = false
         /// Seconds until the screen settled after the tap; nil: it had not after the timeout.
         public var settledAfter: Double?
+        /// The switch tapped (a toggle's switch, or the one switch in a row) and whether it was
+        /// on before the tap and after the screen settled; nil: not known.
+        public var switchNode: String?
+        public var switchBefore: Bool?
+        public var switchAfter: Bool?
+    }
+
+    /// Node types that are a switch: SwiftUI's Toggle shows `Switch` (and a `UISwitch` /
+    /// `PlatformSwitch` platform view), UIKit's `UISwitch`, AppKit's `NSSwitch`.
+    static let switchTypes: Set<String> = ["Switch", "UISwitch", "NSSwitch", "PlatformSwitch"]
+
+    /// The switch a tap on the node means, so the tap lands on it and not on the middle of the
+    /// row (a toggle's label, which does not flip it): the node itself, the switch it is part
+    /// of, or the one switch inside a toggle or a row (a row: at most 120 points high).
+    public static func switchNode(for entry: IndexedSnapshot.Entry, in s: IndexedSnapshot) -> IndexedSnapshot.Entry? {
+        if switchTypes.contains(entry.node.type) { return entry }
+        for ref in entry.ancestors.reversed().prefix(3) where switchTypes.contains(s[ref].node.type) { return s[ref] }
+        guard entry.node.type == "Toggle" || entry.frame.height <= 120 else { return nil }
+        var found: [IndexedSnapshot.Entry] = []
+        func visit(_ ref: Int) {
+            let e = s[ref]
+            if switchTypes.contains(e.node.type) { found.append(e); return }
+            e.childRefs.forEach(visit)
+        }
+        entry.childRefs.forEach(visit)
+        return found.count == 1 ? found[0] : nil
     }
 
     /// iOS: a SwiftUI button, toggle or link outside a list cell takes taps through gesture
@@ -319,12 +345,21 @@ extension Session {
                             why: entry.hidden ? "it is hidden" : "it is outside the \(s.snapshot.surfaceName) or clipped away",
                             fix: ["scroll it into view first (a swipe in the simulator, or a smaller --index)", "apvt query @\(entry.ref)"])
         }
-        let x = visible.x + visible.width / 2, y = visible.y + visible.height / 2
+        // A switch is tapped on the switch itself; on iOS it is flipped by the agent (a
+        // synthesized touch does not flip one).
+        var aim = visible
+        let toggle = Self.switchNode(for: entry, in: s)
+        if let toggle, let frame = toggle.visibleFrame.flatMap({ $0.intersection(bounds) }), frame.width >= 1, frame.height >= 1, !toggle.hidden {
+            aim = frame
+        }
+        let x = aim.x + aim.width / 2, y = aim.y + aim.height / 2
         var request = AgentRequest(cmd: "tap", window: target.window)
         request.x = x
         request.y = y
         if fallback {
             request.method = "fallback"
+        } else if toggle != nil, s.snapshot.platform == Snapshot.iOSSimulator {
+            request.method = "switch"
         } else if Self.pressedThroughAccessibility(entry, in: s) {
             request.method = "activate"
         }
@@ -357,7 +392,17 @@ extension Session {
                                            why: "the app most likely crashed or froze in the code the tap ran")
         }
         var report = TapReport(node: Describe.node(entry), x: x, y: y, method: response.method ?? "?", hit: response.hit, settledAfter: settledAfter)
-        report.covered = Self.covered(identifier: entry.node.identifier, hit: response.hit)
+        report.covered = toggle == nil && Self.covered(identifier: entry.node.identifier, hit: response.hit)
+        if toggle != nil || response.switchOn != nil {
+            report.switchNode = toggle.map { Describe.node($0) }
+            report.switchBefore = response.switchOn
+            var probe = request
+            probe.method = "state"
+            if let data = try? connection.platform.rawRequest(probe, to: connection.agent),
+               let state = try? JSONDecoder().decode(AgentTapResponse.self, from: data) {
+                report.switchAfter = state.switchOn
+            }
+        }
         return report
     }
 }

@@ -12,6 +12,7 @@ struct UIKitScreen: UIViewControllerRepresentable {
 /// - `card` clips to bounds and its `footerLabel` sits below the card's height (hidden).
 /// - `overlapButton` is pinned on top of `actionButton`.
 /// - `actionButton` has two conflicting width constraints (UIKit breaks one at runtime).
+/// `syncRow` (a label and a UISwitch) is laid out correctly: `apvt tap '#uikit-sync-row'` flips it.
 final class LayoutViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -46,10 +47,19 @@ final class LayoutViewController: UIViewController {
         overlapButton.setTitle("Upgrade", for: .normal)
         overlapButton.accessibilityIdentifier = "uikit-upgrade"
 
-        for v in [titleLabel, subtitleLabel, card, actionButton, overlapButton] {
+        let syncRow = UIView()
+        syncRow.accessibilityIdentifier = "uikit-sync-row"
+        let syncLabel = UILabel()
+        syncLabel.text = "Sync over cellular"
+        let syncSwitch = UISwitch()
+        syncSwitch.accessibilityIdentifier = "uikit-sync"
+        syncRow.addSubview(syncLabel)
+        syncRow.addSubview(syncSwitch)
+
+        for v in [titleLabel, subtitleLabel, card, actionButton, overlapButton, syncRow] {
             view.addSubview(v)
         }
-        for v in [titleLabel, subtitleLabel, card, footerLabel, actionButton, overlapButton] {
+        for v in [titleLabel, subtitleLabel, card, footerLabel, actionButton, overlapButton, syncRow, syncLabel, syncSwitch] {
             v.translatesAutoresizingMaskIntoConstraints = false
         }
 
@@ -77,6 +87,16 @@ final class LayoutViewController: UIViewController {
 
             overlapButton.topAnchor.constraint(equalTo: actionButton.topAnchor, constant: 10),
             overlapButton.leadingAnchor.constraint(equalTo: actionButton.leadingAnchor, constant: 60),
+
+            syncRow.topAnchor.constraint(equalTo: overlapButton.bottomAnchor, constant: 32),
+            syncRow.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+            syncRow.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            syncRow.heightAnchor.constraint(equalToConstant: 44),
+            syncLabel.leadingAnchor.constraint(equalTo: syncRow.leadingAnchor),
+            syncLabel.centerYAnchor.constraint(equalTo: syncRow.centerYAnchor),
+            syncLabel.trailingAnchor.constraint(lessThanOrEqualTo: syncSwitch.leadingAnchor, constant: -12),
+            syncSwitch.trailingAnchor.constraint(equalTo: syncRow.trailingAnchor),
+            syncSwitch.centerYAnchor.constraint(equalTo: syncRow.centerYAnchor),
         ])
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @State private var notifications = true
+    @State private var menuBar = false
     @State private var theme = "System"
     @State private var count = 3
     @State private var name = ""
@@ -12,6 +13,10 @@ struct SettingsScreen: View {
         Form {
             Section("General") {
                 Toggle("Notifications", isOn: $notifications)
+                    .accessibilityIdentifier("notifications")
+                Toggle("Show in menu bar", isOn: $menuBar)
+                    .toggleStyle(.checkbox)
+                    .accessibilityIdentifier("menu-bar")
                 Picker("Theme", selection: $theme) {
                     ForEach(["System", "Light", "Dark"], id: \.self) { Text($0) }
                 }

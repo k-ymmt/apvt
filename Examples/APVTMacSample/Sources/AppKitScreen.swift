@@ -12,6 +12,8 @@ struct AppKitScreen: NSViewControllerRepresentable {
 /// - `card` clips to bounds and its `footerLabel` sits below the card's height (hidden).
 /// - `overlapButton` is pinned on top of `actionButton`.
 /// - `actionButton` has two conflicting width constraints (AppKit breaks one at runtime).
+/// `syncRow` (a label and an NSSwitch) and the `remember` checkbox are laid out correctly:
+/// `apvt tap '#appkit-sync-row'` and `apvt tap '#appkit-remember'` flip them.
 final class LayoutViewController: NSViewController {
     override func loadView() {
         view = NSView()
@@ -50,10 +52,20 @@ final class LayoutViewController: NSViewController {
         overlapButton.bezelStyle = .push
         overlapButton.setAccessibilityIdentifier("appkit-upgrade")
 
-        for v in [titleLabel, subtitleLabel, card, actionButton, overlapButton] {
+        let syncRow = NSView()
+        syncRow.setAccessibilityIdentifier("appkit-sync-row")
+        let syncLabel = NSTextField(labelWithString: "Sync over cellular")
+        let syncSwitch = NSSwitch()
+        syncSwitch.setAccessibilityIdentifier("appkit-sync")
+        syncRow.addSubview(syncLabel)
+        syncRow.addSubview(syncSwitch)
+        let remember = NSButton(checkboxWithTitle: "Remember this Mac", target: nil, action: nil)
+        remember.setAccessibilityIdentifier("appkit-remember")
+
+        for v in [titleLabel, subtitleLabel, card, actionButton, overlapButton, syncRow, remember] {
             view.addSubview(v)
         }
-        for v in [titleLabel, subtitleLabel, card, footerLabel, actionButton, overlapButton] {
+        for v in [titleLabel, subtitleLabel, card, footerLabel, actionButton, overlapButton, syncRow, syncLabel, syncSwitch, remember] {
             v.translatesAutoresizingMaskIntoConstraints = false
         }
 
@@ -80,6 +92,19 @@ final class LayoutViewController: NSViewController {
 
             overlapButton.topAnchor.constraint(equalTo: actionButton.topAnchor, constant: 10),
             overlapButton.leadingAnchor.constraint(equalTo: actionButton.leadingAnchor, constant: 60),
+
+            syncRow.topAnchor.constraint(equalTo: overlapButton.bottomAnchor, constant: 24),
+            syncRow.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+            syncRow.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            syncRow.heightAnchor.constraint(equalToConstant: 32),
+            syncLabel.leadingAnchor.constraint(equalTo: syncRow.leadingAnchor),
+            syncLabel.centerYAnchor.constraint(equalTo: syncRow.centerYAnchor),
+            syncLabel.trailingAnchor.constraint(lessThanOrEqualTo: syncSwitch.leadingAnchor, constant: -12),
+            syncSwitch.trailingAnchor.constraint(equalTo: syncRow.trailingAnchor),
+            syncSwitch.centerYAnchor.constraint(equalTo: syncRow.centerYAnchor),
+
+            remember.topAnchor.constraint(equalTo: syncRow.bottomAnchor, constant: 12),
+            remember.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
         ])
     }
 }

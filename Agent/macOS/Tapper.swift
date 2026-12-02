@@ -18,18 +18,20 @@ enum Tapper {
         let point = NSPoint(x: x, y: window.frame.height - y)
         let hit = window.contentView?.superview?.hitTest(point) ?? window.contentView?.hitTest(point)
         let described = hit.map(describe) ?? "nothing"
+        let switchOn = hit.flatMap(switchState) ?? accessibilitySwitchState(in: window, at: point)
+        if request.method == "state" { return AgentTapResponse(ok: true, method: "state", hit: described, switchOn: switchOn) }
         if request.method == "fallback" {
             var control = hit
             while let v = control, !(v is NSControl) { control = v.superview }
             if let control = control as? NSControl, !(control is NSTableView), control.isEnabled {
                 control.performClick(nil)
-                return AgentTapResponse(ok: true, method: "performClick", hit: described)
+                return AgentTapResponse(ok: true, method: "performClick", hit: described, switchOn: switchOn)
             }
             let screenPoint = window.convertPoint(toScreen: point)
             // Accessibility frames are in screen points from the top-left of the main screen.
             let flipped = NSPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screenPoint.y)
             for candidate in pressable(in: window, at: flipped) where candidate.accessibilityPerformPress() {
-                return AgentTapResponse(ok: true, method: "accessibilityPerformPress", hit: described)
+                return AgentTapResponse(ok: true, method: "accessibilityPerformPress", hit: described, switchOn: switchOn)
             }
             let count = pressable(in: window, at: flipped).count
             return AgentTapResponse(ok: false, error: "nothing at (\(Int(x)),\(Int(y))) can be pressed through accessibility (\(count) elements there); tap without --fallback clicks it", hit: described)
@@ -43,7 +45,41 @@ enum Tapper {
             }
             NSApp.postEvent(event, atStart: false)
         }
-        return AgentTapResponse(ok: true, method: "click", hit: described)
+        return AgentTapResponse(ok: true, method: "click", hit: described, switchOn: switchOn)
+    }
+
+    /// On or off for the switch or checkbox a hit lands in (SwiftUI's Toggle shows an NSSwitch
+    /// or an NSButton), nil when it is not in one.
+    static func switchState(_ hit: NSView) -> Bool? {
+        var v: NSView? = hit
+        for _ in 0..<4 {
+            guard let current = v else { break }
+            if let s = current as? NSSwitch { return s.state == .on }
+            if let b = current as? NSButton {
+                let roles = [b.accessibilityRole(), b.cell?.accessibilityRole()].compactMap { $0?.rawValue }
+                if roles.contains(where: { ["AXCheckBox", "AXRadioButton", "AXSwitch", "AXToggle"].contains($0) }) { return b.state == .on }
+            }
+            v = current.superview
+        }
+        return nil
+    }
+
+    /// On or off for a switch or checkbox only accessibility knows of (SwiftUI draws its
+    /// checkbox toggle itself): the deepest element at the point with that role.
+    static func accessibilitySwitchState(in window: NSWindow, at point: NSPoint) -> Bool? {
+        let screenPoint = window.convertPoint(toScreen: point)
+        let flipped = NSPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screenPoint.y)
+        let roles: Set<String> = ["AXCheckBox", "AXSwitch", "AXToggle"]
+        for element in pressable(in: window, at: flipped).prefix(12) {
+            guard let role = element.accessibilityRole()?.rawValue, roles.contains(role) else { continue }
+            switch element.accessibilityValue() {
+            case let n as NSNumber: return n.intValue != 0
+            case let b as Bool: return b
+            case let s as String: return s == "1" || s.lowercased() == "on"
+            default: continue
+            }
+        }
+        return nil
     }
 
     /// The accessibility elements whose frame holds the point, the deepest first.

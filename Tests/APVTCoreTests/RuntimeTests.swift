@@ -166,6 +166,23 @@ struct RuntimeTests {
         #expect(throws: HAR.ReadError.self) { try HAR.read(Data(#"{"a":1}"#.utf8)) }
     }
 
+    @Test func aTapOnAToggleOrASwitchRowAimsAtTheSwitch() throws {
+        func aim(_ s: IndexedSnapshot, _ ref: Int) -> Int? { Session.switchNode(for: s[ref], in: s)?.ref }
+        // iOS: the SwiftUI Toggle in a Form row (identifier on the row), a UIKit row and its UISwitch.
+        let settings = try Fixture.snapshot("settings")
+        #expect(aim(settings, 28) == 38)
+        let uikit = try Fixture.snapshot("uikit")
+        #expect(aim(uikit, 34) == 36 && aim(uikit, 36) == 36)
+        #expect(aim(uikit, 24) == nil && aim(uikit, 22) == nil)
+        // macOS: SwiftUI's switch, an AppKit row holding an NSSwitch; a checkbox is clicked as it is.
+        let mac = try Fixture.macSnapshot("settings")
+        #expect(aim(mac, 23) == 23 && aim(mac, 33) == nil)
+        let appkit = try Fixture.macSnapshot("appkit")
+        #expect(aim(appkit, 25) == 28 && aim(appkit, 30) == nil && aim(appkit, 21) == nil)
+        // A screen-sized container is never taken for a switch row.
+        #expect(settings.entries.filter { $0.frame.height > 120 }.allSatisfy { Session.switchNode(for: $0, in: settings) == nil })
+    }
+
     @Test func aTapThatLandsOnAnotherControlIsCalledOut() {
         #expect(Session.covered(identifier: "appkit-manage", hit: #"NSButton #appkit-upgrade "Upgrade""#))
         #expect(!Session.covered(identifier: "reload", hit: #"CellHostingView #reload"#))

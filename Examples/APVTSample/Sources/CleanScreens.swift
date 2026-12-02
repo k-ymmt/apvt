@@ -12,6 +12,7 @@ struct SettingsScreen: View {
         Form {
             Section("General") {
                 Toggle("Notifications", isOn: $notifications)
+                    .accessibilityIdentifier("notifications")
                 Picker("Theme", selection: $theme) {
                     ForEach(["System", "Light", "Dark"], id: \.self) { Text($0) }
                 }

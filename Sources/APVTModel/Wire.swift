@@ -63,7 +63,8 @@ public struct AgentRequest: Codable, Sendable {
     /// For `tap`: the point, in the snapshot's coordinates (the screen; macOS: the window).
     public var x: Double?
     public var y: Double?
-    /// For `tap`: `fallback` skips the synthesized touch / click.
+    /// For `tap`: `fallback` skips the synthesized touch / click; `activate` presses through
+    /// accessibility; `switch` flips the switch at the point; `state` only reports that switch.
     public var method: String?
 
     public init(cmd: String, className: String? = nil, match: String? = nil,
@@ -155,12 +156,16 @@ public struct AgentTapResponse: Codable, Sendable {
     public var method: String?
     /// The view under the point.
     public var hit: String?
+    /// The switch (toggle, checkbox) at the point: on or off before the tap, or now for a
+    /// `state` request. nil: no switch there.
+    public var switchOn: Bool?
 
-    public init(ok: Bool, error: String? = nil, method: String? = nil, hit: String? = nil) {
+    public init(ok: Bool, error: String? = nil, method: String? = nil, hit: String? = nil, switchOn: Bool? = nil) {
         self.ok = ok
         self.error = error
         self.method = method
         self.hit = hit
+        self.switchOn = switchOn
     }
 }
 

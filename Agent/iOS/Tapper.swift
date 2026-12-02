@@ -23,6 +23,14 @@ enum Tapper {
             let point = CGPoint(x: x - window.frame.minX, y: y - window.frame.minY)
             guard let hit = window.hitTest(point, with: nil) else { continue }
             let target = describe(hit)
+            if request.method == "state" {
+                return AgentTapResponse(ok: true, method: "state", hit: target, switchOn: switchState(at: point, screenPoint: screenPoint, in: window))
+            }
+            // A switch (UISwitch, or the one a SwiftUI Toggle shows) is touched on the switch; if
+            // that does not flip it, it is flipped as VoiceOver would, then through its own API.
+            if request.method == "switch", let result = flipSwitch(at: point, screenPoint: screenPoint, in: window, hit: hit) {
+                return result
+            }
             // A SwiftUI control outside a list takes taps through gesture containers a synthesized
             // touch does not reach: it is pressed through accessibility, as VoiceOver would.
             if request.method == "activate", let element = accessibilityElement(at: screenPoint, in: window), element.accessibilityActivate() {
@@ -51,6 +59,60 @@ enum Tapper {
             return AgentTapResponse(ok: false, error: "nothing at (\(Int(x)),\(Int(y))) reacts to a tap without a synthesized touch", hit: target)
         }
         return AgentTapResponse(ok: false, error: "no window of the app is at (\(Int(x)),\(Int(y)))")
+    }
+
+    /// The visible, enabled UISwitch whose frame holds the point (window coordinates).
+    static func uiSwitch(at point: CGPoint, in window: UIWindow) -> UISwitch? {
+        var found: UISwitch?
+        func visit(_ view: UIView) {
+            if view.isHidden || view.alpha < 0.01 { return }
+            if let s = view as? UISwitch, s.isEnabled, s.convert(s.bounds, to: window).insetBy(dx: -4, dy: -4).contains(point) { found = s }
+            for sub in view.subviews { visit(sub) }
+        }
+        visit(window)
+        return found
+    }
+
+    /// On or off for an accessibility value: a switch's is "1" / "0".
+    static func isOn(_ element: NSObject) -> Bool? {
+        switch element.accessibilityValue?.lowercased() {
+        case "1", "on": return true
+        case "0", "off": return false
+        default: return nil
+        }
+    }
+
+    static func switchState(at point: CGPoint, screenPoint: CGPoint, in window: UIWindow) -> Bool? {
+        if let s = uiSwitch(at: point, in: window) { return s.isOn }
+        return accessibilityElement(at: screenPoint, in: window).flatMap(isOn)
+    }
+
+    /// Flips the switch at the point as a finger would (a touch on the switch), then, if it
+    /// did not flip, as VoiceOver would, then through UISwitch's own API.
+    static func flipSwitch(at point: CGPoint, screenPoint: CGPoint, in window: UIWindow, hit: UIView) -> AgentTapResponse? {
+        func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.15)) }
+        if let toggle = uiSwitch(at: point, in: window) {
+            let before = toggle.isOn
+            var method = "touch"
+            if let touch = Touch(window: window, point: point, view: hit) { touch.send() }
+            if toggle.isOn == before {
+                method = "accessibility activation"
+                _ = toggle.accessibilityActivate()
+                settle()
+            }
+            if toggle.isOn == before {
+                method = "sendActions"
+                toggle.setOn(!before, animated: true)
+                toggle.sendActions(for: .valueChanged)
+                settle()
+            }
+            return AgentTapResponse(ok: true, method: method, hit: describe(toggle), switchOn: before)
+        }
+        if let element = accessibilityElement(at: screenPoint, in: window), let before = isOn(element), element.accessibilityActivate() {
+            settle()
+            return AgentTapResponse(ok: true, method: "accessibility activation", hit: String(describing: type(of: element)), switchOn: before)
+        }
+        return nil
     }
 
     /// The text field or editable text view a hit lands in.
