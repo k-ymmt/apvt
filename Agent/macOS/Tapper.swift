@@ -36,16 +36,30 @@ enum Tapper {
             let count = pressable(in: window, at: flipped).count
             return AgentTapResponse(ok: false, error: "nothing at (\(Int(x)),\(Int(y))) can be pressed through accessibility (\(count) elements there); tap without --fallback clicks it", hit: described)
         }
+        let modifiers = (request.modifiers ?? []).compactMap(KeyCombo.Modifier.init(rawValue:))
+        let flags = Modifiers.flags(modifiers)
+        let right = request.button == "right"
+        let clicks = max(1, min(request.clicks ?? 1, 3))
+        let (down, up): (NSEvent.EventType, NSEvent.EventType) = right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
+        var events: [NSEvent] = []
         let time = ProcessInfo.processInfo.systemUptime
-        for (type, offset) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseUp, 0.05)] {
-            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: time + offset,
-                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0,
-                                                 clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else {
-                return AgentTapResponse(ok: false, error: "could not make a mouse event")
+        for click in 1...clicks {
+            // A double click is two clicks, the second with clickCount 2, within the double-click interval.
+            let start = time + Double(click - 1) * 0.1
+            for (type, offset) in [(down, 0.0), (up, 0.05)] {
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags, timestamp: start + offset,
+                                                     windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                     clickCount: click, pressure: type == down ? 1 : 0) else {
+                    return AgentTapResponse(ok: false, error: "could not make a mouse event")
+                }
+                events.append(event)
             }
-            NSApp.postEvent(event, atStart: false)
         }
-        return AgentTapResponse(ok: true, method: "click", hit: described, switchOn: switchOn)
+        Modifiers.hold(modifiers, in: window)
+        events.forEach { NSApp.postEvent($0, atStart: false) }
+        Modifiers.release(modifiers, in: window)
+        let method = (right ? "right click" : clicks == 2 ? "double click" : clicks == 3 ? "triple click" : "click")
+        return AgentTapResponse(ok: true, method: method, hit: described, switchOn: switchOn)
     }
 
     /// On or off for the switch or checkbox a hit lands in (SwiftUI's Toggle shows an NSSwitch

@@ -16,5 +16,6 @@ directly with `-screen <name>`: `xcrun simctl launch booted dev.apvt.sample -scr
 | network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`; `-api <url>` for another) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
 | trouble | — (buttons that freeze the main thread for 2 s, crash with a Swift runtime error, raise an NSException) | `apvt tap '#freeze'` then `apvt logs --level hang`; `apvt tap '#crash-swift'` then `apvt crash` |
 | perf | — (not layout: a counter that ticks 10×/s, 20 rows that take the whole `ObservableObject` but show a property that never changes, a row that takes the value, a view whose body works ~30 ms, flipped every second and by `#toggle-slow`) | `apvt perf`: slow-body SlowSummary, over-invalidation ModelRow, slow-frames; `apvt perf -- apvt tap '#toggle-slow'` |
+| keys | — (not layout: Save with ⌘S `.keyboardShortcut`, a Name field with `.onKeyPress(.upArrow)`, an Email field without autocorrection, a UIKit label that shows its touch event's and tap recognizer's `modifierFlags` and counts double taps; an iPad simulator shows it best) | `apvt key cmd+s`, `apvt key up a b tab`, `apvt tap '#keys-uikit-tap' --modifiers cmd,shift`, `--double`; `apvt flow flows/keys.yml` |
 
 `project.yml` generates the Xcode project: `xcodegen generate`.

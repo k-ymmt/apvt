@@ -13,6 +13,14 @@ struct APVTMacSampleApp: App {
                 .frame(width: Screen.windowWidth, height: Screen.windowHeight)
         }
         .windowResizability(.contentSize)
+        .commands {
+            CommandMenu("Keys") {
+                Button("Clear Counters") { KeysModel.shared.clear() }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                Button("Bigger") { KeysModel.shared.bigger += 1 }
+                    .keyboardShortcut("+", modifiers: .command)
+            }
+        }
 
         Window("Inspector", id: "inspector") {
             InspectorView()
@@ -22,7 +30,7 @@ struct APVTMacSampleApp: App {
 }
 
 enum Screen: String, CaseIterable, Identifiable {
-    case profile, pricing, badge, header, form, appkit, settings, feed, network, trouble, perf
+    case profile, pricing, badge, header, form, appkit, settings, feed, network, trouble, perf, keys
 
     /// Every screen is laid out in a window of this fixed content size.
     static let windowWidth: CGFloat = 420
@@ -43,6 +51,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .network: "Network (clean once loaded)"
         case .trouble: "Trouble (hangs and crashes)"
         case .perf: "Perf (slow and wasted bodies)"
+        case .keys: "Keys (shortcuts and modifier taps)"
         }
     }
 
@@ -59,6 +68,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .network: NetworkScreen()
         case .trouble: TroubleScreen()
         case .perf: PerfScreen()
+        case .keys: KeysScreen()
         }
     }
 }

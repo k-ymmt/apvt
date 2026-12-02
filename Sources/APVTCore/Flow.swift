@@ -13,6 +13,7 @@ import Foundation
 ///       - tap text:Sign in
 ///       - tap '#email'
 ///       - type ${EMAIL} --submit
+///       - key tab cmd+s                # keys, as on a hardware keyboard
 ///       - wait 0.5
 ///       - assert '#total' --visible --inside screen
 ///       - inspect
@@ -43,9 +44,9 @@ public struct Flow: Sendable, Equatable {
 
     /// The commands a step may be. `wait <seconds>` is the flow's own.
     public static let verbs: Set<String> = ["run", "launch", "inspect", "verify", "tree", "query", "assert", "screenshot",
-                                            "tap", "type", "net", "logs", "crash", "status", "wait"]
+                                            "tap", "key", "type", "net", "logs", "crash", "status", "wait"]
     /// The ones that take --app, --device, --platform (TargetOptions).
-    static let targeted: Set<String> = ["inspect", "verify", "tree", "query", "assert", "screenshot", "tap", "type", "net", "logs"]
+    static let targeted: Set<String> = ["inspect", "verify", "tree", "query", "assert", "screenshot", "tap", "key", "type", "net", "logs"]
 
     public static func parse(_ text: String, variables: [String: String] = [:]) throws -> Flow {
         var flow = Flow(steps: [])

@@ -14,10 +14,12 @@
 		A148B6A44DA28FE8173B3879 /* TroubleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1377E0B1545897F7C25B61A /* TroubleScreen.swift */; };
 		B142A86C973BCE11D92EB9AA /* AppKitScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57630DC18DC7249D8D240730 /* AppKitScreen.swift */; };
 		B6E114C7286202B61C745662 /* PerfScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB8DCD45B6B9181ACD4FDA85 /* PerfScreen.swift */; };
+		BCD9638098D8D5F17DE8882F /* KeysScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44380A16ABE86A442CF82AC1 /* KeysScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		3BCDA00D391D170D46DD474C /* NetworkScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkScreen.swift; sourceTree = "<group>"; };
+		44380A16ABE86A442CF82AC1 /* KeysScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeysScreen.swift; sourceTree = "<group>"; };
 		57630DC18DC7249D8D240730 /* AppKitScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppKitScreen.swift; sourceTree = "<group>"; };
 		9B829472B4C8379D92A85956 /* SwiftUIScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIScreens.swift; sourceTree = "<group>"; };
 		A1377E0B1545897F7C25B61A /* TroubleScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroubleScreen.swift; sourceTree = "<group>"; };
@@ -50,6 +52,7 @@
 				57630DC18DC7249D8D240730 /* AppKitScreen.swift */,
 				DD202648CFA403B2F44B5366 /* APVTMacSampleApp.swift */,
 				F7A4A253C2DAE3FF6172F8F5 /* CleanScreens.swift */,
+				44380A16ABE86A442CF82AC1 /* KeysScreen.swift */,
 				3BCDA00D391D170D46DD474C /* NetworkScreen.swift */,
 				EB8DCD45B6B9181ACD4FDA85 /* PerfScreen.swift */,
 				9B829472B4C8379D92A85956 /* SwiftUIScreens.swift */,
@@ -119,6 +122,7 @@
 				32C84876134D4616BA949FAD /* APVTMacSampleApp.swift in Sources */,
 				B142A86C973BCE11D92EB9AA /* AppKitScreen.swift in Sources */,
 				4DFE8D9D0A5FD3B76FA485FD /* CleanScreens.swift in Sources */,
+				BCD9638098D8D5F17DE8882F /* KeysScreen.swift in Sources */,
 				898CACC1DD75C6EFB2042287 /* NetworkScreen.swift in Sources */,
 				B6E114C7286202B61C745662 /* PerfScreen.swift in Sources */,
 				1F5109EA4EB4900E31B20042 /* SwiftUIScreens.swift in Sources */,

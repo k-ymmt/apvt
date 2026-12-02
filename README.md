@@ -74,6 +74,8 @@ apvt assert '#follow' --visible --inside screen --min-width 44
 apvt screenshot shot.png   # issues outlined and labelled @N
 apvt rules                 # what inspect checks and how to fix each
 apvt type "Buy eggs" --submit   # type into the focused text field (tap it first)
+apvt key cmd+s tab esc     # keys as on a hardware keyboard: shortcuts, Tab, Esc, arrows
+apvt tap 'text:Row 3' --modifiers cmd   # ⌘-click (iOS: ⌘ held on the hardware keyboard)
 apvt crash                 # why the app crashed: cause, file:line, what came just before
 apvt perf                  # SwiftUI bodies evaluated too often or too slowly, and late frames
 apvt flow flows/checkout.yml    # run the launch / tap / type / check steps in a file: ✓ / ✗ per step
@@ -172,6 +174,19 @@ down and up posted to the app's own event queue. No Accessibility permission and
 window are needed. It then waits until the screen settles and says when another view took the
 tap (an overlap). `--fallback` uses public API only.
 
+`--modifiers cmd,shift` (also `option`/`alt`, `ctrl`; `⌘⇧`) holds modifier keys during the
+tap: macOS mouse events carry the flags, flagsChanged events surround them and
+`NSEvent.modifierFlags` reports them while the app handles the click, so ⌘-click adds to an
+`NSTableView` / SwiftUI `List` selection, ⇧-click extends it, and
+`TapGesture().modifiers(.command)` fires. iOS: the keys go down on UIKit's hardware keyboard
+before the touch and up after it, so `UIEvent.modifierFlags` and
+`UIGestureRecognizer.modifierFlags` see them (SwiftUI's gesture modifiers are macOS-only).
+`--double` taps twice (iOS: UIKit's double-tap recognizers see it; SwiftUI's
+`onTapGesture(count: 2)` outside a list does not see synthesized touches). `--right`
+right-clicks (macOS): a context menu opens as window 1, whose items `apvt tap text:Rename
+--window 1` picks, and `apvt key esc` closes. Modifiers, `--double` and `--right` always
+synthesize the touch or click (never accessibility).
+
 A toggle, a switch (UISwitch, NSSwitch, a checkbox) or a row holding one switch is tapped on the
 switch, not in the middle of its label (which does not flip it), and the tap says what changed:
 `switch @30 Switch: off → on`, or a warning when it is still the same. On iOS the switch gets a
@@ -209,7 +224,7 @@ flow flows/settings.yml: 5 steps on dev.apvt.sample
 all 5 steps passed
 ```
 
-A step is any of `run`, `launch`, `tap`, `type`, `inspect`, `verify`, `assert`, `query`,
+A step is any of `run`, `launch`, `tap`, `key`, `type`, `inspect`, `verify`, `assert`, `query`,
 `tree`, `screenshot`, `net …`, `logs`, `crash`, `status`, or `wait <seconds>`. The flow's
 `app`, `device` and `platform` are added where the command takes them and the step does not
 give its own. Quote selectors that start with `#` (YAML comments). `${NAME}` comes from
@@ -348,6 +363,39 @@ MCP's `RunProject` takes no environment. `--shell` prints quoted `KEY=value` lin
 field first; `--submit` presses Return (`textFieldShouldReturn`, `.onSubmit`). Tools that drive
 the simulator by taps (Xcode MCP's `DeviceInteractionSynthesize`) can then tap the field and let
 apvt type, instead of tapping keys one by one.
+
+### Keys
+
+`apvt key <key>...` presses keys in order, as on a hardware keyboard: `cmd+s`, `shift+tab`,
+`esc`, `return`, `delete`, `forward-delete`, `up` `down` `left` `right`, `home`, `end`,
+`page-up`, `page-down`, `space`, `f1`…`f12`, any US-keyboard character (`a`, `/`, `Z` =
+`shift+z`, `?` = `shift+/`), with `cmd` (`command`, `⌘`), `shift`, `option` (`alt`), `ctrl`.
+Each key prints where it went and what has focus after it, then the screen settles as after a
+tap:
+
+```
+$ apvt key cmd+shift+k tab
+pressed ⇧⌘K (cmd+shift+k) → menu item "Clear Counters" (Keys) with a key event · value: ""
+pressed ⇥ (tab) → AppKitTextField #keys-name placeholder:"Name" with a key event · focus now: AppKitTextField #keys-email placeholder:"Email"
+the screen settled 0.6s later · next: apvt inspect · apvt tree
+```
+
+macOS: key down and up (and flagsChanged for the modifiers) posted to the app's own queue,
+with the key code, characters and flags a US keyboard gives: menu key equivalents, SwiftUI
+`.keyboardShortcut` and `.onKeyPress`, `keyDown`, the field editor's bindings (Tab, arrows,
+⌘A) and an open menu's tracking all react. The receiver is the menu item when one has the
+key, else "the window's shortcuts … else" the focused view.
+
+iOS: each key is an event of UIKit's own hardware keyboard (`UIPhysicalKeyboardEvent` from an
+IOKit keyboard event, `handleKeyUIEvent:`) plus its presses (`UIPress`, to the focused
+responder): `UIKeyCommand` and SwiftUI `.keyboardShortcut` (the receiver names the command),
+`pressesBegan`, `.onKeyPress`, Tab between fields, arrows in a text field. In a focused text
+field, characters, space, delete and return are made as the edits they stand for
+(`UIKeyInput`; method `text input`): the keyboard's input queue applies synthesized ones late
+and out of order. `--direct` runs the matching key command (or text edit) without an event.
+The first key after a launch can take 5–15 s while UIKit sets up the hardware keyboard.
+A key that an `.onKeyPress` handler takes still reaches the key-event path too (iOS gives the
+agent no way to see that the press was handled), so a text field may also move its caret.
 
 Every command takes `--json`, `--device <name|udid>`, `--app <bundle-id>`, `--platform` and
 `--wait <seconds>` (wait for an app launched some other way); `inspect` and `tree` take `--save file.json`, and any command can

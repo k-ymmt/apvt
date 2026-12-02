@@ -44,7 +44,7 @@ enum Typer {
 
     /// The window's first responder when it is something that takes keys (the window itself
     /// is first responder when nothing is focused).
-    private static func focused(in window: NSWindow) -> NSResponder? {
+    static func focused(in window: NSWindow) -> NSResponder? {
         guard let responder = window.firstResponder, !(responder is NSWindow) else { return nil }
         return responder
     }
@@ -56,7 +56,7 @@ enum Typer {
         return nil
     }
 
-    private static func describe(_ responder: NSResponder) -> String {
+    static func describe(_ responder: NSResponder) -> String {
         if let field = owningField(of: responder) {
             var parts = [String(describing: Swift.type(of: field))]
             var id = field.accessibilityIdentifier()
@@ -66,6 +66,8 @@ enum Typer {
             return parts.joined(separator: " ")
         }
         var parts = [String(describing: Swift.type(of: responder))]
+        // SwiftUI's stand-in first responder for a .focusable view.
+        if parts[0].contains("KeyViewProxy") { parts = ["a SwiftUI .focusable view (\(parts[0]))"] }
         if let view = responder as? NSView {
             let id = view.accessibilityIdentifier()
             if !id.isEmpty, !id.hasPrefix("_NS:") { parts.append("#\(id)") }
@@ -73,7 +75,7 @@ enum Typer {
         return parts.joined(separator: " ")
     }
 
-    private static func value(of responder: NSResponder) -> String? {
+    static func value(of responder: NSResponder) -> String? {
         if let field = owningField(of: responder) { return field.stringValue }
         if let text = responder as? NSText { return text.string }
         return nil

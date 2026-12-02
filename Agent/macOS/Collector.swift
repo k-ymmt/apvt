@@ -110,7 +110,9 @@ struct Collector {
         if view.isHidden { node.addTrait("hidden") }
         if clips(view, frame: node.frame) { node.addTrait("clips") }
         if system { node.addTrait("system") }
-        if className.hasPrefix("_"), !hosting, !isPlatformViewHost(className) { node.addTrait("internal") }
+        if className.hasPrefix("_"), !hosting, !isPlatformViewHost(className), !(className.hasPrefix("_Tt") && isMenuWindow(view.window)) {
+            node.addTrait("internal")
+        }
         // A scroller belongs to its scroll view: it lies over the content by design.
         if view is NSScroller { node.addTrait("internal") }
         if view.alphaValue < 0.999 { node.alpha = Double(view.alphaValue) }
@@ -129,6 +131,13 @@ struct Collector {
         if view is NSControl || view is NSImageView, !isLabel(view) {
             if let label = view.accessibilityLabel(), !label.isEmpty, label != node.text?.string { node.label = label }
         }
+        // A menu's rows (a context menu's window): their item's title, so `text:` finds them.
+        if className.hasSuffix("MenuItemView"), view.responds(to: NSSelectorFromString("menuItem")),
+           let item = view.perform(NSSelectorFromString("menuItem"))?.takeUnretainedValue() as? NSMenuItem, !item.title.isEmpty {
+            node.label = item.title
+            node.addTrait("interactive")
+            if !item.isEnabled { node.addTrait("disabled") }
+        }
 
         var children: [Node] = []
         if hosting {
@@ -146,7 +155,8 @@ struct Collector {
                 }
                 var child = collect(sub, system: system, chrome: isChrome, depth: depth + 1)
                 if opaqueControl { child = markInternal(child) }
-                if hosting, isSwiftUIModuleClass(subName), !isPlatformViewHost(subName) {
+                // (A menu window's glass holds the menu's rows: those are the app's items.)
+                if hosting, isSwiftUIModuleClass(subName), !isPlatformViewHost(subName), !isMenuWindow(view.window) {
                     child.addTrait("internal")
                 }
                 children.append(child)
@@ -154,6 +164,10 @@ struct Collector {
         }
         node.children = children
         return node
+    }
+
+    private func isMenuWindow(_ window: NSWindow?) -> Bool {
+        window.map { NSStringFromClass(type(of: $0)).contains("MenuWindow") } ?? false
     }
 
     private func markInternal(_ node: Node) -> Node {

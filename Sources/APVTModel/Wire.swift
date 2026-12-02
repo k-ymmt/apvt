@@ -65,7 +65,16 @@ public struct AgentRequest: Codable, Sendable {
     public var y: Double?
     /// For `tap`: `fallback` skips the synthesized touch / click; `activate` presses through
     /// accessibility; `switch` flips the switch at the point; `state` only reports that switch.
+    /// For `key`: `state` only reports what has keyboard focus; iOS `keycommand` skips the
+    /// hardware-keyboard event and runs the matching key command (or text edit) directly.
     public var method: String?
+    /// For `tap`: modifier keys held during the tap (`KeyCombo.Modifier` raw values), the
+    /// clicks (2: a double click) and the mouse button (`right`; macOS).
+    public var modifiers: [String]?
+    public var clicks: Int?
+    public var button: String?
+    /// For `key`: one `KeyCombo` (`cmd+s`) as its description.
+    public var key: String?
 
     public init(cmd: String, className: String? = nil, match: String? = nil,
                 text: String? = nil, replace: Bool? = nil, submit: Bool? = nil, window: String? = nil, payload: String? = nil) {
@@ -166,6 +175,31 @@ public struct AgentTapResponse: Codable, Sendable {
         self.method = method
         self.hit = hit
         self.switchOn = switchOn
+    }
+}
+
+/// The answer to `key`: how the key was delivered and where it went.
+public struct AgentKeyResponse: Codable, Sendable {
+    public var ok: Bool
+    public var error: String?
+    /// macOS `key event`; iOS `hardware key event` (a keyboard HID event through UIKit's own
+    /// path), or a fallback: `key command`, `text input`.
+    public var method: String?
+    /// What took the key, as far as the agent can tell before it is handled: `menu item "Save"
+    /// (File)`, `key command "Save" ⌘S`, or the focused responder.
+    public var receiver: String?
+    /// What has keyboard focus (before the key; for a `state` request, now).
+    public var focused: String?
+    /// The focused text's value, when focus is in a text field or view (after the key on iOS).
+    public var value: String?
+
+    public init(ok: Bool, error: String? = nil, method: String? = nil, receiver: String? = nil, focused: String? = nil, value: String? = nil) {
+        self.ok = ok
+        self.error = error
+        self.method = method
+        self.receiver = receiver
+        self.focused = focused
+        self.value = value
     }
 }
 

@@ -32,7 +32,8 @@ must report nothing), network (clean once loaded; serve `Examples/api` with
 `python3 -m http.server 18765` and try `apvt net` / `apvt logs` on it), trouble (hangs and
 crashes on purpose: `apvt tap '#crash-swift'` then `apvt crash`), perf (`apvt perf` must report
 slow-body SlowSummary, over-invalidation ModelRow and slow-frames; the fixtures `perf-*.json`
-are re-recorded as `PerfTests.swift` says). After changing collection or analysis, re-record the fixtures as described
+are re-recorded as `PerfTests.swift` says), keys (not a fixture: `apvt key` and `apvt tap
+--modifiers/--double`; `flows/keys.yml` must pass, on an iPad simulator). After changing collection or analysis, re-record the fixtures as described
 in `Tests/APVTCoreTests/Support.swift` and keep `AnalyzerTests.expected` exact.
 
 ## Verifying against a macOS app
@@ -44,7 +45,7 @@ apvt launch <dir>/Build/Products/Debug/APVTMacSample.app -- -screen profile && a
 ```
 
 Screens: profile, pricing, badge, header, form, appkit (planted defects), settings, feed, network (clean),
-trouble, perf. `apvt run` in the sample's folder builds and launches it in one step.
+trouble, perf, keys (`flows/keys.yml` must pass). `apvt run` in the sample's folder builds and launches it in one step.
 The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.macExpected`.
 `SwiftUIDebugParser` and the analyzer are shared: after changing either, check both samples.
 
@@ -60,6 +61,11 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
   the system's crash report is `Sources/APVTCore/Crash.swift`. Signal handlers write with
   `write(2)` only. Taps are `Agent/*/Tapper.swift`; on iOS a SwiftUI control outside a list is
   pressed through accessibility (decided on the host: `Session.pressedThroughAccessibility`).
+- Keys: names and codes (macOS key codes, HID usages, characters) are `APVTModel/Keys.swift`,
+  tested on the host; delivery is `Agent/*/Keyboard.swift`. macOS posts key / flagsChanged
+  events and answers `NSEvent.modifierFlags` while a modified click is handled; iOS drives
+  UIKit's hardware keyboard (`UIPhysicalKeyboardEvent` + `UIPress`), and makes text keys in a
+  focused field through `UIKeyInput` (docs/ios-simulator.md says why).
 - Network and log capture live in `Agent/Shared` (`NetworkMonitor`, `LogMonitor`); rules and
   their JSON edits in `APVTModel` (`Network.swift`, `JSONEdit.swift`), so the host can test them.
   Nothing on the snapshot path may query the log store synchronously (about 1 s per query).

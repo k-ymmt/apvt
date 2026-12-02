@@ -12,6 +12,7 @@
 		302EED5FFFC5F15B18A9C0A1 /* NetworkScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CA6BCFD7309ABEECDC6E92 /* NetworkScreen.swift */; };
 		499F164A1F732E67205164BA /* PerfScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48BD3E92C815884EFE4DEC1D /* PerfScreen.swift */; };
 		5AB9F3833F88379C10EB4A81 /* APVTSampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970C7727A095CDAEAB28077B /* APVTSampleApp.swift */; };
+		A78EBE600B04C7C25039FEF3 /* KeysScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61CD7EDAE590D61694776C28 /* KeysScreen.swift */; };
 		C66C865C66FDC2DBD4F41855 /* UIKitScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27758B292D1CBC3F28ED8AB9 /* UIKitScreen.swift */; };
 		DBB584890F66BF6E5C1344ED /* TroubleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9529ED922D9E617298514F8 /* TroubleScreen.swift */; };
 /* End PBXBuildFile section */
@@ -21,6 +22,7 @@
 		27758B292D1CBC3F28ED8AB9 /* UIKitScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIKitScreen.swift; sourceTree = "<group>"; };
 		3A73399E1B309E13AE95C12E /* CleanScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanScreens.swift; sourceTree = "<group>"; };
 		48BD3E92C815884EFE4DEC1D /* PerfScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfScreen.swift; sourceTree = "<group>"; };
+		61CD7EDAE590D61694776C28 /* KeysScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeysScreen.swift; sourceTree = "<group>"; };
 		970C7727A095CDAEAB28077B /* APVTSampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APVTSampleApp.swift; sourceTree = "<group>"; };
 		A9529ED922D9E617298514F8 /* TroubleScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroubleScreen.swift; sourceTree = "<group>"; };
 		B8CA6BCFD7309ABEECDC6E92 /* NetworkScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkScreen.swift; sourceTree = "<group>"; };
@@ -33,6 +35,7 @@
 			children = (
 				970C7727A095CDAEAB28077B /* APVTSampleApp.swift */,
 				3A73399E1B309E13AE95C12E /* CleanScreens.swift */,
+				61CD7EDAE590D61694776C28 /* KeysScreen.swift */,
 				B8CA6BCFD7309ABEECDC6E92 /* NetworkScreen.swift */,
 				48BD3E92C815884EFE4DEC1D /* PerfScreen.swift */,
 				E15B23C8A7A0781E97B81528 /* SwiftUIScreens.swift */,
@@ -115,6 +118,7 @@
 			files = (
 				5AB9F3833F88379C10EB4A81 /* APVTSampleApp.swift in Sources */,
 				026FDA28531BB248F466DB41 /* CleanScreens.swift in Sources */,
+				A78EBE600B04C7C25039FEF3 /* KeysScreen.swift in Sources */,
 				302EED5FFFC5F15B18A9C0A1 /* NetworkScreen.swift in Sources */,
 				499F164A1F732E67205164BA /* PerfScreen.swift in Sources */,
 				1AB69A893B9322CA629F078B /* SwiftUIScreens.swift in Sources */,

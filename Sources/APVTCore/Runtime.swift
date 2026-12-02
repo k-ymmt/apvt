@@ -273,6 +273,23 @@ extension Session {
         public var switchNode: String?
         public var switchBefore: Bool?
         public var switchAfter: Bool?
+        /// The modifier keys held (`⌘⇧`); nil: none.
+        public var modifiers: String?
+        /// What the tap may not have reached, said once.
+        public var note: String?
+    }
+
+    /// How a tap is made beyond one plain press: modifier keys held, two clicks, the right button.
+    public struct TapStyle: Sendable, Equatable {
+        public var modifiers: [KeyCombo.Modifier] = []
+        public var clicks = 1
+        public var right = false
+        public var isPlain: Bool { modifiers.isEmpty && clicks == 1 && !right }
+        public init(modifiers: [KeyCombo.Modifier] = [], clicks: Int = 1, right: Bool = false) {
+            self.modifiers = modifiers
+            self.clicks = clicks
+            self.right = right
+        }
     }
 
     /// Node types that are a switch: SwiftUI's Toggle shows `Switch` (and a `UISwitch` /
@@ -315,9 +332,18 @@ extension Session {
 
     /// Taps (clicks) the middle of the visible part of the one node `selector` matches
     /// (`apvt tap`), then waits for the screen to settle.
-    public static func tap(_ target: Target, selector: NodeSelector, index: Int?, fallback: Bool) throws -> TapReport {
+    public static func tap(_ target: Target, selector: NodeSelector, index: Int?, fallback: Bool, style: TapStyle = TapStyle()) throws -> TapReport {
         let connection = try connect(target)
         let s = IndexedSnapshot(try connection.snapshot(window: target.window))
+        if !style.isPlain {
+            if fallback {
+                throw APVTError(.usage, "--fallback presses without a touch or click, so it cannot hold modifiers, click twice or right-click",
+                                fix: ["apvt tap \(selector)" + (style.modifiers.isEmpty ? "" : " --modifiers \(style.modifiers.map(\.name).joined(separator: ","))")])
+            }
+            if style.right, s.snapshot.platform != Snapshot.macOS {
+                throw APVTError(.usage, "--right is a right click: macOS only", why: "a touch screen has no right button; a long press is what shows a context menu there")
+            }
+        }
         let matches = selector.select(in: s)
         let entry: IndexedSnapshot.Entry
         if let index {
@@ -348,7 +374,7 @@ extension Session {
         // A switch is tapped on the switch itself; on iOS it is flipped by the agent (a
         // synthesized touch does not flip one).
         var aim = visible
-        let toggle = Self.switchNode(for: entry, in: s)
+        let toggle = style.isPlain ? Self.switchNode(for: entry, in: s) : nil
         if let toggle, let frame = toggle.visibleFrame.flatMap({ $0.intersection(bounds) }), frame.width >= 1, frame.height >= 1, !toggle.hidden {
             aim = frame
         }
@@ -360,9 +386,15 @@ extension Session {
             request.method = "fallback"
         } else if toggle != nil, s.snapshot.platform == Snapshot.iOSSimulator {
             request.method = "switch"
-        } else if Self.pressedThroughAccessibility(entry, in: s) {
+        } else if style.isPlain, Self.pressedThroughAccessibility(entry, in: s) {
             request.method = "activate"
+        } else if !style.isPlain {
+            // Modifiers and clicks need a real touch or click: never focus or accessibility.
+            request.method = "touch"
         }
+        if !style.modifiers.isEmpty { request.modifiers = style.modifiers.map(\.rawValue) }
+        if style.clicks > 1 { request.clicks = style.clicks }
+        if style.right { request.button = "right" }
         let data: Data
         do {
             data = try connection.platform.rawRequest(request, to: connection.agent)
@@ -393,6 +425,11 @@ extension Session {
         }
         var report = TapReport(node: Describe.node(entry), x: x, y: y, method: response.method ?? "?", hit: response.hit, settledAfter: settledAfter)
         report.covered = toggle == nil && Self.covered(identifier: entry.node.identifier, hit: response.hit)
+        if !style.modifiers.isEmpty { report.modifiers = style.modifiers.map(\.symbol).joined() }
+        if style.clicks > 1, s.snapshot.platform == Snapshot.iOSSimulator, entry.node.source == .swiftui,
+           !entry.ancestors.contains(where: { s[$0].node.type.contains("Cell") }) {
+            report.note = "SwiftUI's onTapGesture(count: 2) outside a list does not see synthesized touches (UIKit gesture recognizers do); check that it counted"
+        }
         if toggle != nil || response.switchOn != nil {
             report.switchNode = toggle.map { Describe.node($0) }
             report.switchBefore = response.switchOn
@@ -406,3 +443,78 @@ extension Session {
         return report
     }
 }
+
+extension Session {
+    /// One key of `apvt key`: how it went in, where to, and what has focus afterwards.
+    public struct KeyReport: Sendable, Codable {
+        public var key: String
+        public var symbol: String
+        public var method: String
+        public var receiver: String?
+        public var focusedBefore: String?
+        public var focusedAfter: String?
+        /// The focused text field's or view's text afterwards.
+        public var value: String?
+    }
+
+    public struct KeysReport: Sendable, Codable {
+        public var keys: [KeyReport]
+        /// Seconds until the screen settled after the last key; nil: not within 5 s.
+        public var settledAfter: Double?
+    }
+
+    /// Presses keys one after another in the app (`apvt key`), then waits for the screen to
+    /// settle. `direct`: iOS, run the key command or text edit without a keyboard event.
+    public static func key(_ target: Target, keys: [KeyCombo], direct: Bool = false) throws -> KeysReport {
+        let connection = try connect(target)
+        let (platform, agent) = (connection.platform, connection.agent)
+        var reports: [KeyReport] = []
+        for combo in keys {
+            var request = AgentRequest(cmd: "key", window: target.window)
+            request.key = combo.description
+            if direct { request.method = "keycommand" }
+            let data: Data
+            do {
+                data = try platform.rawRequest(request, to: agent)
+            } catch var error as APVTError {
+                if error.message.contains("unknown cmd") {
+                    error.message = "\(agent.title) runs an agent from before apvt key"
+                    error.fix = [platform.rebuildAdvice]
+                } else {
+                    error.message = "\(agent.title): \(error.message.replacingOccurrences(of: "the agent refused key: ", with: ""))"
+                }
+                throw error
+            }
+            guard let response = try? JSONDecoder().decode(AgentKeyResponse.self, from: data) else {
+                if !platform.ping(agent, timeout: 2) {
+                    throw Session.stoppedAnswering(agent, after: "the key \(combo)", why: "the app most likely crashed or froze in the code the key ran")
+                }
+                throw APVTError(.agent, "\(agent.title): the agent did not press \(combo)", why: String(decoding: data.prefix(300), as: UTF8.self))
+            }
+            guard response.ok else {
+                var fix: [String] = []
+                if !direct, platform.id == Snapshot.iOSSimulator { fix.append("apvt key \(combo) --direct   # the key command or text edit, without a keyboard event") }
+                fix.append("apvt tap <the view that should take the key>   # give it the focus first")
+                throw APVTError(.agent, "\(agent.title): \(response.error ?? "the key failed")", why: response.focused.map { "focused: \($0)" }, fix: fix)
+            }
+            var report = KeyReport(key: combo.description, symbol: combo.symbol, method: response.method ?? "?", receiver: response.receiver,
+                                   focusedBefore: response.focused, focusedAfter: nil, value: response.value)
+            // The app handles the key after the agent answers: let it, then ask what has focus.
+            Thread.sleep(forTimeInterval: 0.25)
+            guard platform.ping(agent, timeout: 3) else {
+                throw Session.stoppedAnswering(agent, after: "the key \(combo)", why: "the app most likely crashed or froze in the code the key ran")
+            }
+            var probe = request
+            probe.method = "state"
+            if let data = try? platform.rawRequest(probe, to: agent), let state = try? JSONDecoder().decode(AgentKeyResponse.self, from: data), state.ok {
+                report.focusedAfter = state.focused
+                report.value = state.value ?? report.value
+            }
+            reports.append(report)
+        }
+        var settledAfter: Double?
+        if let settled = try? settled(connection, window: target.window, timeout: 5), settled.settled { settledAfter = settled.seconds }
+        return KeysReport(keys: reports, settledAfter: settledAfter)
+    }
+}
+

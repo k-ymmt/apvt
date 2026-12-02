@@ -1,0 +1,19 @@
+# Keys and modifier taps on the sample's keys screen (an iPad simulator shows it best):
+# a shortcut, text keys in a field, an .onKeyPress handler, ⌘⇧-tap on a UIKit view.
+#   apvt flow Examples/APVTSample/flows/keys.yml
+app: dev.apvt.sample
+steps:
+  - run --project ../APVTSample.xcodeproj -- -screen keys
+  - key cmd+s                             # Save's .keyboardShortcut (a UIKeyCommand)
+  - assert 'text:saved 1'
+  - tap type:UIKitTextField --index 1     # Name
+  - key up                                # the field's .onKeyPress(.upArrow)
+  - assert 'text:last key: up in Name'
+  - key a b space c left left x delete
+  - assert 'text:ab c'
+  - key tab                               # on to Email
+  - type ada@example.com
+  - tap '#keys-uikit-tap' --modifiers cmd,shift
+  - assert 'text:event ⇧⌘ · gesture ⇧⌘'
+  - tap '#keys-uikit-tap' --double
+  - assert 'text:double 1'

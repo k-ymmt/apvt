@@ -111,6 +111,33 @@ verified with `assert`. What it hit, and what changed:
 - SwiftUI's List cells are private UIKit classes (`…ListCollectionViewCell`); being private hides
   their UIKit insides, not the SwiftUI content of their hosting views.
 
+## Keys and modifier taps (iOS 27.2, iPad Pro 11-inch simulator)
+
+- `UIApplication _enqueueHIDEvent:` and `handleKeyHIDEvent:` with an IOKit keyboard event did
+  nothing visible: no key command ran (the event carries no target context).
+- `_physicalKeyboardEventForWindow:` → `UIPhysicalKeyboardEvent _setHIDEvent:keyboard:` with the
+  `GSKeyboard` from `_hardwareKeyboard:YES` → `handleKeyUIEvent:` works: the keyboard reads the
+  layout and its modifier state into the event (⇧ down: `_modifierFlags` 131072, the B key
+  then reads "B"), key commands run (SwiftUI `.keyboardShortcut("s")` counted), Tab moves focus
+  between fields, arrows move the caret. Filling the event's inputs by hand without the
+  `GSKeyboard` ran ⌘S but lost space and return.
+- That path sends no presses: SwiftUI `.onKeyPress(.upArrow)` on a text field stayed silent.
+  `_pressInfoForPhysicalKeyboardEvent:` + `UIPress _loadStateFromPressInfo:` +
+  `setResponder:` (the first responder; without it nothing happens) + `_pressesEventForWindow:`
+  `_addPress:forDelayedDelivery:` + `sendEvent:` reaches it. Presses alone do not fall back to
+  key commands or Tab, so both are sent (key commands first: a matching command gets no press).
+- Delivering a whole key in one main-queue turn left UIKit's keyboard work for after it: text
+  arrived out of order. Each step is its own turn, 30 ms apart.
+- Even then, in a focused text field a space landed after the next character and delete and
+  return were lost (autocorrection off too). Characters, space, delete and return in a focused
+  field are therefore made through `UIKeyInput` (presses still go first).
+- The first key after a launch blocks the main thread 5–15 s (UIKit sets up the hardware
+  keyboard); later keys take milliseconds.
+- Modifier keys held down this way before a synthesized touch show up in the touch's
+  `UIEvent.modifierFlags` and the tap recognizer's `modifierFlags` (⇧⌘, ⌃⌥ measured).
+- A second touch with tap count 2, 0.21 s after the first, is a double tap for a UIKit
+  recognizer; SwiftUI's `onTapGesture(count: 2)` on a Text outside a list did not count it.
+
 ## Environment
 
 - `xcrun simctl bootstatus <udid> -b` boots an iOS 27.0 device headless in ~6 s.

@@ -22,6 +22,10 @@ enum AgentBackend {
         Tapper.tap(request)
     }
 
+    @MainActor static func key(_ request: AgentRequest) -> AgentKeyResponse {
+        Keyboard.press(request)
+    }
+
     /// The host photographs the simulator's screen itself (`simctl io screenshot`).
     @MainActor static func screenshot(_ request: AgentRequest) throws -> AgentScreenshotResponse {
         throw AgentFailure("screenshot is taken by the host on the iOS Simulator (simctl io screenshot)")

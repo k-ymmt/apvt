@@ -13,6 +13,7 @@ struct APVT: ParsableCommand {
           apvt run [-- args]      build the Xcode project here and launch it
           apvt launch <App.app|bundle-id> [-- args]  or launch a built app
           apvt tap '#id'          tap / click a node, then wait for the screen
+          apvt key cmd+s tab      press keys as on a hardware keyboard
           apvt inspect --source . --save before.json issues: @N nodes, frames,
                                                      fixes, likely source lines
           … fix the code, apvt run again …
@@ -36,9 +37,9 @@ struct APVT: ParsableCommand {
         More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
         (SKILL.md for coding agents) · apvt <command> --help
         """,
-        version: "0.8.1",
+        version: "0.9.0",
         subcommands: [Run.self, FlowCommand.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Perf.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
+                      Screenshot.self, Tap.self, Key.self, TypeText.self, Net.self, Logs.self, Perf.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
 
@@ -65,7 +66,10 @@ struct Guide: ParsableCommand {
                                    `apvt launch-env` to that launch instead)
           2. go to the screen      apvt tap '#id' / apvt tap text:Settings taps (iOS) or
                                    clicks (macOS) a node and waits until the screen
-                                   settles; apvt type "text" fills the focused field
+                                   settles; apvt type "text" fills the focused field;
+                                   apvt key cmd+s tab esc presses keys (shortcuts,
+                                   Tab, arrows); tap --modifiers cmd / --double /
+                                   --right (macOS) for ⌘-click, double, context menu
           3. apvt inspect          issues on the current screen / in the key window,
                                    with @N
           4. apvt query @N         one node: ancestors, text metrics, issues
@@ -83,6 +87,7 @@ struct Guide: ParsableCommand {
               - launch -- -screen checkout     (or: run -- -screen checkout)
               - tap '#email'                   quote selectors: # is a comment
               - type "${EMAIL:-a@b.dev}" --submit
+              - key tab cmd+s
               - wait 0.5
               - assert '#total' --visible --inside screen
               - inspect
@@ -180,7 +185,9 @@ struct Skill: ParsableCommand {
     1. `apvt run [-- app args]` in the folder of the .xcodeproj — builds (only error lines on
        failure) and launches with the agent. Or `apvt launch <App.app | bundle-id>` for a
        built app. Navigate with launch arguments or `apvt tap '#id'` / `apvt tap text:Settings`
-       (it waits for the screen to settle).
+       (it waits for the screen to settle). `apvt key cmd+s` / `apvt key tab esc down return`
+       presses keys; `apvt tap '#row' --modifiers cmd` holds ⌘ (macOS also `--right`, and
+       `--double` on both).
     2. `apvt inspect --source . --save before.json` — the issues. Read the `src` lines it prints
        first: they are where to change the code. Do not run `apvt rules`; inspect already says
        how to fix what it found.
@@ -208,6 +215,7 @@ struct Skill: ParsableCommand {
       - run -- -screen checkout # or: launch -- -screen checkout
       - tap '#email'            # quote selectors: # starts a comment
       - type "${EMAIL:-a@b.dev}" --submit
+      - key tab cmd+s           # keys as on a hardware keyboard
       - assert '#total' --visible --inside screen
       - inspect
     ```

@@ -57,7 +57,7 @@ enum Typer {
         return nil
     }
 
-    private static func describe(_ responder: UIResponder) -> String {
+    static func describe(_ responder: UIResponder) -> String {
         var parts = [String(describing: type(of: responder))]
         if let view = responder as? UIView, let id = view.accessibilityIdentifier, !id.isEmpty { parts.append("#\(id)") }
         if let field = responder as? UITextField, let placeholder = field.placeholder, !placeholder.isEmpty {
@@ -66,7 +66,7 @@ enum Typer {
         return parts.joined(separator: " ")
     }
 
-    private static func value(of responder: UIResponder) -> String? {
+    static func value(of responder: UIResponder) -> String? {
         if let field = responder as? UITextField { return field.text }
         if let view = responder as? UITextView { return view.text }
         if let input = responder as? UITextInput,

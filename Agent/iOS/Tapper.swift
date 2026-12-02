@@ -50,8 +50,20 @@ enum Tapper {
                 }
             }
             if request.method != "fallback", let touch = Touch(window: window, point: point, view: hit) {
+                // Modifier keys are held on the hardware keyboard around the touch, as a person
+                // holds ⌘ while tapping: UIKit gives the touch event and gesture recognizers
+                // the modifier flags of the keyboard.
+                let modifiers = (request.modifiers ?? []).compactMap(KeyCombo.Modifier.init(rawValue:))
+                if !modifiers.isEmpty, !Keyboard.hold(modifiers) {
+                    return AgentTapResponse(ok: false, error: "this iOS has no hardware keyboard the agent can drive (UIApplication _hardwareKeyboard: / handleKeyUIEvent:), so modifier keys cannot be held during a tap", hit: target)
+                }
+                let clicks = max(1, min(request.clicks ?? 1, 3))
                 touch.send()
-                return AgentTapResponse(ok: true, method: "touch", hit: target)
+                for count in stride(from: 2, through: clicks, by: 1) {
+                    Touch(window: window, point: point, view: hit, tapCount: count)?.send()
+                }
+                if !modifiers.isEmpty { Keyboard.release(modifiers) }
+                return AgentTapResponse(ok: true, method: clicks == 2 ? "double touch" : clicks == 3 ? "triple touch" : "touch", hit: target)
             }
             if let method = fallback(hit: hit, window: window, point: point) {
                 return AgentTapResponse(ok: true, method: method, hit: target)
@@ -212,7 +224,7 @@ private final class Touch {
     let window: UIWindow
     let point: CGPoint
 
-    init?(window: UIWindow, point: CGPoint, view: UIView) {
+    init?(window: UIWindow, point: CGPoint, view: UIView, tapCount: Int = 1) {
         guard HID.available,
               Private.responds(UITouch.self, ["setWindow:", "setView:", "_setLocationInWindow:resetPrevious:", "setPhase:", "setTimestamp:", "_setHidEvent:"]),
               Private.responds(UIApplication.self, ["_touchesEvent"]),
@@ -224,14 +236,14 @@ private final class Touch {
         Private.call(touch, "setWindow:", window)
         Private.call(touch, "setView:", view)
         Private.callPointBool(touch, "_setLocationInWindow:resetPrevious:", point, true)
-        Private.callInt(touch, "setTapCount:", 1)
+        Private.callInt(touch, "setTapCount:", tapCount)
         // The finger of the HID event: UIKit's gesture environment pairs touches with it.
         Private.callInt(touch, "_setPathIndex:", HID.fingerIndex)
         Private.callInt(touch, "_setPathIdentity:", HID.fingerIdentity)
         Private.callInt(touch, "_setSenderID:", Int(bitPattern: UInt(HID.senderID)))
         Private.callInt(touch, "_setType:", 0)
         Private.callBool(touch, "setIsTap:", true)
-        Private.callBool(touch, "_setIsFirstTouchForView:", true)
+        Private.callBool(touch, "_setIsFirstTouchForView:", tapCount == 1)
         Private.call(touch, "setGestureView:", view)
     }
 
@@ -345,6 +357,18 @@ enum Private {
         guard let (imp, sel) = imp(object, name) else { return }
         typealias F = @convention(c) (AnyObject, Selector, CGPoint, Bool) -> Void
         unsafeBitCast(imp, to: F.self)(object, sel, point, flag)
+    }
+
+    static func callPointerObject(_ object: AnyObject, _ name: String, _ pointer: UnsafeMutableRawPointer, _ argument: AnyObject?) {
+        guard let (imp, sel) = imp(object, name) else { return }
+        typealias F = @convention(c) (AnyObject, Selector, UnsafeMutableRawPointer, AnyObject?) -> Void
+        unsafeBitCast(imp, to: F.self)(object, sel, pointer, argument)
+    }
+
+    static func callPointerPointer(_ object: AnyObject, _ name: String, _ pointer: UnsafeMutableRawPointer, _ other: UnsafeMutableRawPointer?) {
+        guard let (imp, sel) = imp(object, name) else { return }
+        typealias F = @convention(c) (AnyObject, Selector, UnsafeMutableRawPointer, UnsafeMutableRawPointer?) -> Void
+        unsafeBitCast(imp, to: F.self)(object, sel, pointer, other)
     }
 
     static func callObjectBool(_ object: AnyObject, _ name: String, _ argument: AnyObject, _ flag: Bool) {

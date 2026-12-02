@@ -97,9 +97,14 @@ struct Tap: ParsableCommand {
         (SwiftUI buttons and gestures, UIKit controls, list rows); macOS: a mouse click posted \
         to the app's own event queue. No Accessibility permission, no simulator window needed. \
         A toggle, a switch or a row holding one is tapped on its switch, and the tap says \
-        whether it flipped ("switch @30 Switch: off → on").
+        whether it flipped ("switch @30 Switch: off → on"). --modifiers holds keys during the \
+        tap (⌘-click to add to a selection, ⇧-click to extend it); on iOS they are held on \
+        the simulated hardware keyboard, so UIEvent and gesture modifierFlags see them. \
+        --double taps twice; --right right-clicks (macOS: context menus).
           apvt tap '#reload' && apvt net --after 2
           apvt tap text:Settings && apvt inspect
+          apvt tap text:Row 3 --modifiers cmd      # ⌘-click: add row 3 to the selection
+          apvt tap '#photo' --right && apvt tree   # macOS context menu
         """
     )
 
@@ -109,15 +114,29 @@ struct Tap: ParsableCommand {
     var index: Int?
     @Flag(help: "Do not synthesize a touch or click: a control's actions, a row's selection, or accessibility activation.")
     var fallback = false
+    @Option(help: ArgumentHelp("Modifier keys held during the tap: cmd, shift, option, ctrl (comma-separated; command/⌘, alt/opt, control).", valueName: "keys"))
+    var modifiers: String?
+    @Flag(help: "Tap (click) twice: a double click.")
+    var double = false
+    @Flag(help: "macOS: click with the right button (a context menu).")
+    var right = false
     @OptionGroup var target: TargetOptions
     @OptionGroup var output: JSONFlag
 
     func run() throws {
         try apvt.run(json: output.json) {
-            let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback)
+            var style = Session.TapStyle(clicks: double ? 2 : 1, right: right)
+            if let modifiers {
+                do { style.modifiers = try KeyCombo.parseModifiers(modifiers) } catch {
+                    throw APVTError(.usage, "--modifiers \(modifiers): \(error)", fix: ["apvt tap \(selector) --modifiers cmd,shift"])
+                }
+            }
+            if double && right { throw APVTError(.usage, "--double and --right together: a right double click is not supported") }
+            let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback, style: style)
             if output.json { printJSON(report); return 0 }
             let article = "aeiou".contains(report.method.first ?? "x") ? "an" : "a"
-            let how = report.method == "focus" ? "by giving it the keyboard focus" : "with \(article) \(report.method)"
+            var how = report.method == "focus" ? "by giving it the keyboard focus" : "with \(article) \(report.method)"
+            if let held = report.modifiers { how += " holding \(held)" }
             var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) \(how)"
             if let hit = report.hit { line += " (under it: \(hit))" }
             print(line)
@@ -131,11 +150,70 @@ struct Tap: ParsableCommand {
             } else if report.switchNode != nil || report.switchBefore != nil {
                 print("note: the tap aimed at switch \(report.switchNode ?? report.node), but the agent could not read whether it is on · apvt screenshot shows it")
             }
+            if let note = report.note { print("note: \(note)") }
             if report.covered, let hit = report.hit {
                 print("warning: the tap landed on \(hit), which covers the node there: it got the tap · apvt inspect shows the overlap")
             }
             if let after = report.settledAfter {
                 print("the screen settled \(String(format: "%.1f", after))s later · next: apvt inspect · apvt net --after <id> · apvt logs --since 10s")
+            } else {
+                print("the screen had not settled 5s later (loading, or animating) · next: apvt inspect --settle")
+            }
+            return 0
+        }
+    }
+}
+
+struct Key: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Press keys in the app, as on a hardware keyboard: shortcuts, Tab, Esc, arrows, Return, Delete.",
+        discussion: """
+        Each argument is one key, with the modifiers held for it: cmd+s, shift+tab, esc, up, \
+        return, delete, cmd+shift+z, ctrl+a, f5, space, a, ?. Keys are those of a US \
+        keyboard (Z is shift+z, ? is shift+/). Prints one line per key: where it went (a menu \
+        item, a key command, the focused view) and what has focus after it; then waits for the \
+        screen to settle, as apvt tap does. To enter text, apvt type is faster.
+        macOS: key events posted to the app's own queue, so menu key equivalents, SwiftUI \
+        .keyboardShortcut and .onKeyPress, keyDown and the field editor react as to real keys. \
+        iOS: hardware-keyboard events through UIKit (key commands, .keyboardShortcut, \
+        .onKeyPress, pressesBegan, focus, text editing); --direct runs the matching key command \
+        or text edit without an event.
+          apvt key cmd+s && apvt inspect
+          apvt tap '#name' && apvt key tab tab     # move focus two fields on
+          apvt key down down return                # pick the third item of a list
+          apvt key esc                             # close a sheet or popover
+        """
+    )
+
+    @Argument(help: ArgumentHelp("Keys, pressed in order: cmd+s, shift+tab, esc, up, return.", valueName: "key"))
+    var keys: [String]
+    @Flag(help: "iOS: run the key command (or text edit) the key means directly, without a keyboard event.")
+    var direct = false
+    @OptionGroup var target: TargetOptions
+    @OptionGroup var output: JSONFlag
+
+    func run() throws {
+        try apvt.run(json: output.json) {
+            var combos: [KeyCombo] = []
+            for key in keys {
+                do { combos.append(try KeyCombo.parse(key)) } catch {
+                    throw APVTError(.usage, "\(error)", fix: ["apvt key cmd+s   # a modifier, +, a key", "apvt key --help   # the key names"])
+                }
+            }
+            let report = try Session.key(target.target, keys: combos, direct: direct)
+            if output.json { printJSON(report); return 0 }
+            for key in report.keys {
+                var line = "pressed \(key.symbol) (\(key.key)) → \(key.receiver ?? "?") with \(key.method == "key command" ? "the" : "a") \(key.method)"
+                if let after = key.focusedAfter, after != key.focusedBefore {
+                    line += " · focus now: \(after)"
+                } else if key.focusedAfter == nil, key.focusedBefore != nil {
+                    line += " · focus now: none"
+                }
+                if let value = key.value { line += " · value: \"\(value)\"" }
+                print(line)
+            }
+            if let after = report.settledAfter {
+                print("the screen settled \(String(format: "%.1f", after))s later · next: apvt inspect · apvt tree")
             } else {
                 print("the screen had not settled 5s later (loading, or animating) · next: apvt inspect --settle")
             }

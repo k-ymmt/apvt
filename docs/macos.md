@@ -166,6 +166,28 @@ first; `--submit` is `doCommand(by: insertNewline:)`, which ends editing and sen
 measured with a SwiftUI TextField, `.onSubmit` ran and the bound text was the typed one. Nothing
 focused is an error that says to click the field first.
 
+## Keys and modifier clicks (macOS 27.0)
+
+- Key events from `NSEvent.keyEvent` posted with `NSApp.postEvent` go the way real ones do:
+  SwiftUI `.keyboardShortcut` (⌘S on a button, no menu item), menu items made by `.commands`
+  (⇧⌘K, ⌘+), ⌘A in a field editor, Tab / ⇧Tab between text fields, `.onKeyPress` on a
+  focused view, arrows and Return in an open context menu.
+- AppKit matched the menu item `k` + ⌘⇧ only when `charactersIgnoringModifiers` was `k`, not
+  `K` (with or without the device-dependent flag bits); `+` + ⌘ only with `+`. With ⌘ or ⌃ a
+  letter is sent lowercase there.
+- Mouse events with `modifierFlags` select as a real ⌘-click / ⇧-click in a SwiftUI `List`
+  (1, then ⌘3, then ⇧5: 1 3 4 5) and fire `TapGesture().modifiers(.command)`. Code that reads
+  the class property `NSEvent.modifierFlags` asks the window server, not the event: the agent
+  answers it with the held keys (its getter replaced on the first modifier click) until an
+  application-defined event posted after the click comes through, and posts flagsChanged
+  events around the click.
+- Two down/up pairs with clickCount 1 and 2, 0.1 s apart, count as a double click
+  (`onTapGesture(count: 2)`). A right mouse down/up opens a SwiftUI `.contextMenu`: an
+  `NSPopupMenuWindow` that becomes window 1, its rows `NSContextMenuItemView` (the title
+  comes from their `menuItem`); a click on a row or `down`, `return` picks an item.
+- A window of an app in the background is made key (`makeKey`, the app is not activated) so
+  keys reach it.
+
 ## Xcode's Run
 
 | launch | measured |
