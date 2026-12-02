@@ -138,6 +138,32 @@ verified with `assert`. What it hit, and what changed:
 - A second touch with tap count 2, 0.21 s after the first, is a double tap for a UIKit
   recognizer; SwiftUI's `onTapGesture(count: 2)` on a Text outside a list did not count it.
 
+## Shake (iOS 27.2, iPhone 17 Pro simulator)
+
+- `xcrun simctl notify_post <udid> com.apple.UIKit.SimulatorShake` (what Device › Shake posts)
+  reaches the app: UIKit gives a shake `motionBegan` / `motionEnded` to the key window's first
+  responder, and `super` passes it up the chain. In the sample, a first-responder UIKit view
+  controller and the common `UIWindow` override behind SwiftUI's `.onShake` both counted it,
+  and `UIApplication`'s own overrides (shake to undo) got it last. That is the default route.
+- KIF's route, `-[UIApplication _sendMotionBegan:]` / `_sendMotionEnded:`, does not exist in
+  iOS 27.2 (`apvt debug methods UIApplication` lists only `_motionEvent`, `_motionKeyWindow`
+  and the shake-to-edit methods). `--direct` therefore takes `_motionEvent`, sets its subtype to
+  a shake (`_setSubtype:`), and calls the first responder's `motionBegan` and, a turn later,
+  `motionEnded` itself: the same calls, the same chain.
+- The agent finds the first responder as UIKit finds the target of an action sent to nil (an
+  action added to UIResponder under the agent's own name, sent with `sendAction(_:to: nil …)`);
+  a view controller that is first responder is found too, which a walk of the views misses.
+- Watching the deliveries: the overriding classes on the chain get their `motion…:withEvent:`
+  replaced by a block that records the call and calls the original IMP; the binary of the
+  original IMP (`dladdr`) tells the app's code from UIKit's.
+- Right after a launch the sample's controller became first responder only after the agent
+  had looked (`viewDidAppear` follows the push), so the shake reached an override that was not
+  watched. Within 10 s of a launch the host now lets the screen settle (up to 3 s) first, and
+  if the first responder still changes during the shake it prints a `note:` instead of a
+  warning.
+- Not reachable: apps that detect shakes from CoreMotion accelerometer data; the simulator
+  has no sensor data.
+
 ## Environment
 
 - `xcrun simctl bootstatus <udid> -b` boots an iOS 27.0 device headless in ~6 s.

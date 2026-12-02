@@ -266,6 +266,8 @@ enum AgentServer {
             return encoded(onMain(runsAppCode: true) { AgentBackend.tap(request) })
         case "key":
             return encoded(onMain(runsAppCode: true) { AgentBackend.key(request) })
+        case "shake":
+            return encoded(onMain(runsAppCode: true) { AgentBackend.shake(request) })
         case "net":
             guard let command = decodePayload(NetCommand.self, request) else { return errorData("net: the payload is not a NetCommand") }
             return (try? AgentWire.runtimeEncoder().encode(NetworkMonitor.handle(command))) ?? errorData("encode failed")
@@ -276,7 +278,7 @@ enum AgentServer {
             let command = decodePayload(PerfCommand.self, request) ?? PerfCommand(action: "status")
             return (try? AgentWire.runtimeEncoder().encode(PerfMonitor.handle(command))) ?? errorData("encode failed")
         default:
-            return errorData("unknown cmd \(request.cmd) (ping, snapshot, swiftui-raw, methods, type, screenshot, tap, key, net, logs, perf)")
+            return errorData("unknown cmd \(request.cmd) (ping, snapshot, swiftui-raw, methods, type, screenshot, tap, key, shake, net, logs, perf)")
         }
     }
 

@@ -44,9 +44,9 @@ public struct Flow: Sendable, Equatable {
 
     /// The commands a step may be. `wait <seconds>` is the flow's own.
     public static let verbs: Set<String> = ["run", "launch", "inspect", "verify", "tree", "query", "assert", "screenshot",
-                                            "tap", "key", "type", "net", "logs", "crash", "status", "wait"]
+                                            "tap", "key", "shake", "type", "net", "logs", "crash", "status", "wait"]
     /// The ones that take --app, --device, --platform (TargetOptions).
-    static let targeted: Set<String> = ["inspect", "verify", "tree", "query", "assert", "screenshot", "tap", "key", "type", "net", "logs"]
+    static let targeted: Set<String> = ["inspect", "verify", "tree", "query", "assert", "screenshot", "tap", "key", "shake", "type", "net", "logs"]
 
     public static func parse(_ text: String, variables: [String: String] = [:]) throws -> Flow {
         var flow = Flow(steps: [])

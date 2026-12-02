@@ -14,6 +14,7 @@ struct APVT: ParsableCommand {
           apvt launch <App.app|bundle-id> [-- args]  or launch a built app
           apvt tap '#id'          tap / click a node, then wait for the screen
           apvt key cmd+s tab      press keys as on a hardware keyboard
+          apvt shake              iOS Simulator: Device › Shake, and who got it
           apvt inspect --source . --save before.json issues: @N nodes, frames,
                                                      fixes, likely source lines
           … fix the code, apvt run again …
@@ -39,7 +40,7 @@ struct APVT: ParsableCommand {
         """,
         version: "0.9.0",
         subcommands: [Run.self, FlowCommand.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
-                      Screenshot.self, Tap.self, Key.self, TypeText.self, Net.self, Logs.self, Perf.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
+                      Screenshot.self, Tap.self, Key.self, Shake.self, TypeText.self, Net.self, Logs.self, Perf.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
 
@@ -69,7 +70,8 @@ struct Guide: ParsableCommand {
                                    settles; apvt type "text" fills the focused field;
                                    apvt key cmd+s tab esc presses keys (shortcuts,
                                    Tab, arrows); tap --modifiers cmd / --double /
-                                   --right (macOS) for ⌘-click, double, context menu
+                                   --right (macOS) for ⌘-click, double, context menu;
+                                   apvt shake (iOS) shakes the simulator
           3. apvt inspect          issues on the current screen / in the key window,
                                    with @N
           4. apvt query @N         one node: ancestors, text metrics, issues
@@ -187,7 +189,8 @@ struct Skill: ParsableCommand {
        built app. Navigate with launch arguments or `apvt tap '#id'` / `apvt tap text:Settings`
        (it waits for the screen to settle). `apvt key cmd+s` / `apvt key tab esc down return`
        presses keys; `apvt tap '#row' --modifiers cmd` holds ⌘ (macOS also `--right`, and
-       `--double` on both).
+       `--double` on both). `apvt shake` (iOS Simulator) shakes the device and names the
+       `motionEnded` overrides that got it.
     2. `apvt inspect --source . --save before.json` — the issues. Read the `src` lines it prints
        first: they are where to change the code. Do not run `apvt rules`; inspect already says
        how to fix what it found.

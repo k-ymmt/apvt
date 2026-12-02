@@ -234,6 +234,19 @@ public struct IOSSimulatorPlatform: Platform {
         "tap the text field first (its hitPoint in the simulator's hierarchy, or the center of `apvt query <selector>`), then apvt type again"
     }
 
+    /// What Simulator's Device › Shake does: a Darwin notification that UIKit in each app
+    /// turns into a shake motion event for its key window.
+    public func shakeDevice(of agent: RunningAgent) throws {
+        guard let udid = agent.deviceUDID else { throw APVTError(.environment, "\(agent.title) runs on no known simulator") }
+        let result = try Shell.xcrun(["simctl", "notify_post", udid, Self.shakeNotification], timeout: 30)
+        guard result.status == 0 else {
+            throw APVTError(.environment, "`xcrun simctl notify_post \(udid) \(Self.shakeNotification)` failed", why: result.stderr,
+                            fix: ["apvt shake --direct   # the agent sends the shake in the app"])
+        }
+    }
+
+    public static let shakeNotification = "com.apple.UIKit.SimulatorShake"
+
     public var rebuildAdvice: String {
         "apvt setup --rebuild   # the running agent may be older than this apvt; then relaunch the app"
     }

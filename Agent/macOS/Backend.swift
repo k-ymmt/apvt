@@ -27,6 +27,11 @@ enum AgentBackend {
         Keyboard.press(request)
     }
 
+    /// A Mac has no shake gesture; the host refuses `apvt shake` for macOS before asking.
+    @MainActor static func shake(_ request: AgentRequest) -> AgentShakeResponse {
+        AgentShakeResponse(ok: false, error: "a macOS app has no shake gesture")
+    }
+
     @MainActor static func screenshot(_ request: AgentRequest) throws -> AgentScreenshotResponse {
         let selection = try Windows.select(request.window)
         let png = try WindowCapture.png(of: selection.window)

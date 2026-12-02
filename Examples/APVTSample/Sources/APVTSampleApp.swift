@@ -14,7 +14,7 @@ struct APVTSampleApp: App {
 }
 
 enum Screen: String, CaseIterable, Identifiable {
-    case profile, pricing, badge, header, form, uikit, settings, feed, network, trouble, perf, keys
+    case profile, pricing, badge, header, form, uikit, settings, feed, network, trouble, perf, keys, shake
 
     var id: String { rawValue }
 
@@ -32,6 +32,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .trouble: "Trouble (hangs and crashes)"
         case .perf: "Perf (slow and wasted bodies)"
         case .keys: "Keys (shortcuts and modifier taps)"
+        case .shake: "Shake (motion events)"
         }
     }
 
@@ -49,6 +50,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .trouble: TroubleScreen()
         case .perf: PerfScreen()
         case .keys: KeysScreen()
+        case .shake: ShakeScreen()
         }
     }
 }

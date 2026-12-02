@@ -33,7 +33,8 @@ must report nothing), network (clean once loaded; serve `Examples/api` with
 crashes on purpose: `apvt tap '#crash-swift'` then `apvt crash`), perf (`apvt perf` must report
 slow-body SlowSummary, over-invalidation ModelRow and slow-frames; the fixtures `perf-*.json`
 are re-recorded as `PerfTests.swift` says), keys (not a fixture: `apvt key` and `apvt tap
---modifiers/--double`; `flows/keys.yml` must pass, on an iPad simulator). After changing collection or analysis, re-record the fixtures as described
+--modifiers/--double`; `flows/keys.yml` must pass, on an iPad simulator), shake (not a fixture:
+`apvt shake` and `--direct`; `flows/shake.yml` must pass). After changing collection or analysis, re-record the fixtures as described
 in `Tests/APVTCoreTests/Support.swift` and keep `AnalyzerTests.expected` exact.
 
 ## Verifying against a macOS app
@@ -66,6 +67,10 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
   events and answers `NSEvent.modifierFlags` while a modified click is handled; iOS drives
   UIKit's hardware keyboard (`UIPhysicalKeyboardEvent` + `UIPress`), and makes text keys in a
   focused field through `UIKeyInput` (docs/ios-simulator.md says why).
+- Shake (iOS only): the host posts the simulator's shake (`simctl notify_post`,
+  `IOSSimulatorPlatform.shakeDevice`); `Agent/iOS/Shaker.swift` only watches the motion
+  overrides on the first responder's chain (and sends the shake itself for `--direct`); which
+  calls are the app's and the wording are `Sources/APVTCore/Output/ShakeText.swift`.
 - Network and log capture live in `Agent/Shared` (`NetworkMonitor`, `LogMonitor`); rules and
   their JSON edits in `APVTModel` (`Network.swift`, `JSONEdit.swift`), so the host can test them.
   Nothing on the snapshot path may query the log store synchronously (about 1 s per query).

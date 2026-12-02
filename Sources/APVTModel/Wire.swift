@@ -203,6 +203,64 @@ public struct AgentKeyResponse: Codable, Sendable {
     }
 }
 
+/// The answer to `shake` (iOS): `observe` (before the shake: where UIKit sends motion events
+/// and which responders on that chain handle them), `direct` (the agent sent the shake itself),
+/// and `result` (the motion calls the handlers really got since `observe`).
+public struct AgentShakeResponse: Codable, Sendable {
+    /// One `motionBegan` / `motionEnded` call a handler on the chain got.
+    public struct Delivery: Codable, Sendable, Equatable {
+        /// `began`, `ended`, `cancelled`.
+        public var phase: String
+        /// The responder that got it: `ShakeCounterController`, `UIWindow`.
+        public var responder: String
+        /// The class whose method ran (the override), and the binary it is in.
+        public var implementedBy: String
+        public var image: String
+
+        public init(phase: String, responder: String, implementedBy: String, image: String) {
+            self.phase = phase
+            self.responder = responder
+            self.implementedBy = implementedBy
+            self.image = image
+        }
+    }
+
+    /// A responder on the chain that overrides `motionBegan` or `motionEnded`.
+    public struct Handler: Codable, Sendable, Equatable {
+        public var responder: String
+        public var implementedBy: String
+        public var image: String
+
+        public init(responder: String, implementedBy: String, image: String) {
+            self.responder = responder
+            self.implementedBy = implementedBy
+            self.image = image
+        }
+    }
+
+    public var ok: Bool
+    public var error: String?
+    /// `observe`: `first responder` or `window`, what the target is; `direct`: how it was sent.
+    public var method: String?
+    /// Where UIKit sends the motion event: the key window's first responder, else the window.
+    public var target: String?
+    /// The responder chain from the target up, each by its class.
+    public var chain: [String]?
+    public var handlers: [Handler]?
+    public var delivered: [Delivery]?
+
+    public init(ok: Bool, error: String? = nil, method: String? = nil, target: String? = nil, chain: [String]? = nil,
+                handlers: [Handler]? = nil, delivered: [Delivery]? = nil) {
+        self.ok = ok
+        self.error = error
+        self.method = method
+        self.target = target
+        self.chain = chain
+        self.handlers = handlers
+        self.delivered = delivered
+    }
+}
+
 /// The answer to `type`: which responder got the text and its value afterwards.
 public struct AgentTypeResponse: Codable, Sendable {
     public var ok: Bool

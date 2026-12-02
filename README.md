@@ -76,6 +76,7 @@ apvt rules                 # what inspect checks and how to fix each
 apvt type "Buy eggs" --submit   # type into the focused text field (tap it first)
 apvt key cmd+s tab esc     # keys as on a hardware keyboard: shortcuts, Tab, Esc, arrows
 apvt tap 'text:Row 3' --modifiers cmd   # ⌘-click (iOS: ⌘ held on the hardware keyboard)
+apvt shake                 # iOS Simulator: Device › Shake, and which motionEnded overrides got it
 apvt crash                 # why the app crashed: cause, file:line, what came just before
 apvt perf                  # SwiftUI bodies evaluated too often or too slowly, and late frames
 apvt flow flows/checkout.yml    # run the launch / tap / type / check steps in a file: ✓ / ✗ per step
@@ -224,7 +225,7 @@ flow flows/settings.yml: 5 steps on dev.apvt.sample
 all 5 steps passed
 ```
 
-A step is any of `run`, `launch`, `tap`, `key`, `type`, `inspect`, `verify`, `assert`, `query`,
+A step is any of `run`, `launch`, `tap`, `key`, `shake`, `type`, `inspect`, `verify`, `assert`, `query`,
 `tree`, `screenshot`, `net …`, `logs`, `crash`, `status`, or `wait <seconds>`. The flow's
 `app`, `device` and `platform` are added where the command takes them and the step does not
 give its own. Quote selectors that start with `#` (YAML comments). `${NAME}` comes from
@@ -396,6 +397,33 @@ and out of order. `--direct` runs the matching key command (or text edit) withou
 The first key after a launch can take 5–15 s while UIKit sets up the hardware keyboard.
 A key that an `.onKeyPress` handler takes still reaches the key-event path too (iOS gives the
 agent no way to see that the press was handled), so a text field may also move its caret.
+
+### Shake (iOS Simulator)
+
+`apvt shake` does what Simulator's Device › Shake does (`simctl notify_post <udid>
+com.apple.UIKit.SimulatorShake`): UIKit in the app makes a shake motion event for the key
+window's first responder, and the event goes up the responder chain. Before it, the agent finds
+that chain and the responders on it whose class overrides `motionBegan` / `motionEnded`, and
+watches those methods (each call is recorded and then runs unchanged; nothing is watched before
+the first `apvt shake`). It prints where the shake went and which of the app's overrides got it,
+then the screen settles as after a tap:
+
+```
+$ apvt shake
+shook the simulator (Device › Shake) → ShakeCounterController (the key window's first responder)
+got it: ShakeCounterController — motionEnded (its own override, in APVTSample.debug.dylib)
+got it: UIWindow — motionEnded (its own override, in APVTSample.debug.dylib)
+UIKit got it too: UIApplication motionBegan, motionEnded
+the screen settled 0.4s later · next: apvt inspect · apvt tree
+```
+
+When nothing of the app's got it, a `warning:` line names the chain it went up (an override on a
+view controller that is not first responder never sees a shake). `--direct` sends the shake
+from inside the app instead: UIKit's motion event, set to a shake, given to the first
+responder's `motionBegan` and then `motionEnded`. (KIF's `_sendMotionBegan:` is gone from
+UIApplication in iOS 27.) Not reached either way: shake detection from CoreMotion's
+accelerometer, since the simulator has no sensor data. A Mac has no shake; `apvt shake` on a
+macOS app is a usage error.
 
 Every command takes `--json`, `--device <name|udid>`, `--app <bundle-id>`, `--platform` and
 `--wait <seconds>` (wait for an app launched some other way); `inspect` and `tree` take `--save file.json`, and any command can

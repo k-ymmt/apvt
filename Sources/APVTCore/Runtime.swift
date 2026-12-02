@@ -518,3 +518,106 @@ extension Session {
     }
 }
 
+
+extension Session {
+    /// `apvt shake`: how the shake was sent, where UIKit sends it, and which handlers got it.
+    public struct ShakeReport: Sendable, Codable {
+        /// `simulator` (`simctl notify_post`, as Device › Shake) or `direct` (sent in the app by the agent).
+        public var method: String
+        public var target: String?
+        /// `first responder`, or `window` when nothing in the key window is first responder.
+        public var targetKind: String?
+        /// The first responder after the shake, when it is not the one watched before it.
+        public var targetAfter: String?
+        public var chain: [String]
+        /// The responders on the chain that override motionBegan / motionEnded, before the shake.
+        public var handlers: [AgentShakeResponse.Handler]
+        /// What they got.
+        public var delivered: [AgentShakeResponse.Delivery]
+        public var settledAfter: Double?
+
+        /// The deliveries to the app's own code (not UIKit's or another system framework's).
+        public var appDeliveries: [AgentShakeResponse.Delivery] { delivered.filter { !Self.isSystem($0.image) } }
+        public var appHandlers: [AgentShakeResponse.Handler] { handlers.filter { !Self.isSystem($0.image) } }
+
+        /// A binary of the OS (the simulator runtime's or the Mac's), not of the app.
+        public static func isSystem(_ image: String) -> Bool {
+            image == "?" || image.contains("/System/Library/") || image.hasPrefix("/usr/lib/") || image.contains(".simruntime/")
+        }
+
+        public init(method: String, target: String?, targetKind: String? = nil, chain: [String], handlers: [AgentShakeResponse.Handler],
+                    delivered: [AgentShakeResponse.Delivery], settledAfter: Double?) {
+            self.method = method
+            self.target = target
+            self.targetKind = targetKind
+            self.chain = chain
+            self.handlers = handlers
+            self.delivered = delivered
+            self.settledAfter = settledAfter
+        }
+    }
+
+    /// Shakes the device (iOS Simulator), watches which motion handlers of the app get it, then
+    /// waits for the screen to settle. `direct`: the agent sends the shake inside the app
+    /// instead of the simulator.
+    public static func shake(_ target: Target, direct: Bool = false) throws -> ShakeReport {
+        let connection = try connect(target)
+        let (platform, agent) = (connection.platform, connection.agent)
+        guard platform.id == Snapshot.iOSSimulator else {
+            try platform.shakeDevice(of: agent)   // throws the platform's own usage error
+            throw APVTError(.usage, "apvt shake is for apps in the iOS Simulator")
+        }
+        func ask(_ method: String) throws -> AgentShakeResponse {
+            var request = AgentRequest(cmd: "shake")
+            request.method = method
+            let data: Data
+            do {
+                data = try platform.rawRequest(request, to: agent)
+            } catch var error as APVTError {
+                if error.message.contains("unknown cmd") {
+                    error.message = "\(agent.title) runs an agent from before apvt shake"
+                    error.fix = [platform.rebuildAdvice]
+                } else {
+                    error.message = "\(agent.title): \(error.message.replacingOccurrences(of: "the agent refused shake: ", with: ""))"
+                }
+                throw error
+            }
+            guard let response = try? JSONDecoder().decode(AgentShakeResponse.self, from: data) else {
+                if !platform.ping(agent, timeout: 2) {
+                    throw Session.stoppedAnswering(agent, after: "the shake", why: "the app most likely crashed or froze in the code the shake ran")
+                }
+                throw APVTError(.agent, "\(agent.title): the agent did not answer the shake", why: String(decoding: data.prefix(300), as: UTF8.self))
+            }
+            guard response.ok else { throw APVTError(.agent, "\(agent.title): \(response.error ?? "the shake failed")") }
+            return response
+        }
+        // Right after a launch the screen is still coming up, and its first responder with it.
+        if Date().timeIntervalSince(agent.startedAt) < 10 { _ = try? settled(connection, window: target.window, timeout: 3) }
+        let observed = try ask("observe")
+        if direct {
+            _ = try ask("direct")
+        } else {
+            try platform.shakeDevice(of: agent)
+        }
+        // The app handles the shake after the notification or the agent's answer: wait for a
+        // motionEnded (or for nothing, when no handler is there to see one).
+        var delivered: [AgentShakeResponse.Delivery] = []
+        var targetAfter: String?
+        let deadline = Date().addingTimeInterval(observed.handlers?.isEmpty == false ? 1.5 : 0.6)
+        repeat {
+            Thread.sleep(forTimeInterval: 0.15)
+            guard platform.ping(agent, timeout: 3) else {
+                throw Session.stoppedAnswering(agent, after: "the shake", why: "the app most likely crashed or froze in its shake handler")
+            }
+            let result = try ask("result")
+            delivered = result.delivered ?? []
+            targetAfter = result.target
+        } while !delivered.contains(where: { $0.phase == "ended" }) && Date() < deadline
+        var settledAfter: Double?
+        if let settled = try? settled(connection, window: target.window, timeout: 5), settled.settled { settledAfter = settled.seconds }
+        var report = ShakeReport(method: direct ? "direct" : "simulator", target: observed.target, targetKind: observed.method, chain: observed.chain ?? [],
+                                 handlers: observed.handlers ?? [], delivered: delivered, settledAfter: settledAfter)
+        if let targetAfter, targetAfter != observed.target { report.targetAfter = targetAfter }
+        return report
+    }
+}

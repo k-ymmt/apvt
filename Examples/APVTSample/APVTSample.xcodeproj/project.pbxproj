@@ -10,6 +10,7 @@
 		026FDA28531BB248F466DB41 /* CleanScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A73399E1B309E13AE95C12E /* CleanScreens.swift */; };
 		1AB69A893B9322CA629F078B /* SwiftUIScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15B23C8A7A0781E97B81528 /* SwiftUIScreens.swift */; };
 		302EED5FFFC5F15B18A9C0A1 /* NetworkScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CA6BCFD7309ABEECDC6E92 /* NetworkScreen.swift */; };
+		458F3FE4404D1B203117CFEC /* ShakeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13794631CE270AD088F01752 /* ShakeScreen.swift */; };
 		499F164A1F732E67205164BA /* PerfScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48BD3E92C815884EFE4DEC1D /* PerfScreen.swift */; };
 		5AB9F3833F88379C10EB4A81 /* APVTSampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970C7727A095CDAEAB28077B /* APVTSampleApp.swift */; };
 		A78EBE600B04C7C25039FEF3 /* KeysScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61CD7EDAE590D61694776C28 /* KeysScreen.swift */; };
@@ -19,6 +20,7 @@
 
 /* Begin PBXFileReference section */
 		0A22F667F8C550841FE18ECB /* APVTSample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = APVTSample.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13794631CE270AD088F01752 /* ShakeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShakeScreen.swift; sourceTree = "<group>"; };
 		27758B292D1CBC3F28ED8AB9 /* UIKitScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIKitScreen.swift; sourceTree = "<group>"; };
 		3A73399E1B309E13AE95C12E /* CleanScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanScreens.swift; sourceTree = "<group>"; };
 		48BD3E92C815884EFE4DEC1D /* PerfScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfScreen.swift; sourceTree = "<group>"; };
@@ -38,6 +40,7 @@
 				61CD7EDAE590D61694776C28 /* KeysScreen.swift */,
 				B8CA6BCFD7309ABEECDC6E92 /* NetworkScreen.swift */,
 				48BD3E92C815884EFE4DEC1D /* PerfScreen.swift */,
+				13794631CE270AD088F01752 /* ShakeScreen.swift */,
 				E15B23C8A7A0781E97B81528 /* SwiftUIScreens.swift */,
 				A9529ED922D9E617298514F8 /* TroubleScreen.swift */,
 				27758B292D1CBC3F28ED8AB9 /* UIKitScreen.swift */,
@@ -121,6 +124,7 @@
 				A78EBE600B04C7C25039FEF3 /* KeysScreen.swift in Sources */,
 				302EED5FFFC5F15B18A9C0A1 /* NetworkScreen.swift in Sources */,
 				499F164A1F732E67205164BA /* PerfScreen.swift in Sources */,
+				458F3FE4404D1B203117CFEC /* ShakeScreen.swift in Sources */,
 				1AB69A893B9322CA629F078B /* SwiftUIScreens.swift in Sources */,
 				DBB584890F66BF6E5C1344ED /* TroubleScreen.swift in Sources */,
 				C66C865C66FDC2DBD4F41855 /* UIKitScreen.swift in Sources */,

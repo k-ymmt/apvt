@@ -222,6 +222,38 @@ struct Key: ParsableCommand {
     }
 }
 
+struct Shake: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Shake the simulator (Device › Shake) and say which of the app's motion handlers got it.",
+        discussion: """
+        iOS Simulator only. Sends what Simulator's Device › Shake sends (simctl notify_post \
+        com.apple.UIKit.SimulatorShake); UIKit gives the shake to the key window's first \
+        responder, and it goes up the responder chain until a motionBegan / motionEnded \
+        override keeps it. Prints where it was sent, which of the app's overrides got it \
+        (watched, not changed), then waits for the screen to settle, as apvt tap does. \
+        --direct sends the shake from inside the app instead (the motion event given to the \
+        first responder), for when the simulator's shake does not reach it.
+        Not reached: shake detection from CoreMotion's accelerometer (the simulator has none).
+          apvt shake && apvt inspect
+          apvt tap '#editor' && apvt shake       # shake to undo, with the field focused
+        """
+    )
+
+    @Flag(help: "Send the shake inside the app (the agent calls the first responder's motionBegan / motionEnded) instead of through the simulator.")
+    var direct = false
+    @OptionGroup var target: TargetOptions
+    @OptionGroup var output: JSONFlag
+
+    func run() throws {
+        try apvt.run(json: output.json) {
+            let report = try Session.shake(target.target, direct: direct)
+            if output.json { printJSON(report); return 0 }
+            for line in ShakeText.lines(report) { print(line) }
+            return 0
+        }
+    }
+}
+
 struct Crash: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Why the app crashed: the cause, the line it crashed on, what it printed and requested just before.",

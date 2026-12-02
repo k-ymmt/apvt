@@ -194,6 +194,11 @@ public struct MacOSPlatform: Platform {
         "click the text field first (screen point = the window's `at (x,y)` in the inspect header + the center of `apvt query <selector>`), then apvt type again"
     }
 
+    public func shakeDevice(of agent: RunningAgent) throws {
+        throw APVTError(.usage, "a Mac has no shake gesture: apvt shake is for apps in the iOS Simulator",
+                        fix: ["apvt shake --device <simulator>   # an iOS app in the simulator"])
+    }
+
     public var rebuildAdvice: String {
         "apvt launch <App.app>   # the running agent may be older than this apvt: relaunching loads the current one"
     }

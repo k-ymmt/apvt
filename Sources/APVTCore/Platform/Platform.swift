@@ -34,6 +34,9 @@ public protocol Platform: Sendable {
     var focusAdvice: String { get }
     /// The command that replaces an agent older than this apvt.
     var rebuildAdvice: String { get }
+    /// Shake the device the app runs on, as its hardware menu does (`apvt shake`). Throws a
+    /// usage error where there is no shake.
+    func shakeDevice(of agent: RunningAgent) throws
 }
 
 extension Platform {

@@ -1,0 +1,13 @@
+# apvt shake on the sample's shake screen: the simulator's Device › Shake reaches a UIKit
+# controller that is first responder and, through its super call, the window's override
+# behind the SwiftUI .onShake counter; --direct sends the same shake from inside the app.
+#   apvt flow Examples/APVTSample/flows/shake.yml --device <simulator>
+app: dev.apvt.sample
+steps:
+  - run --project ../APVTSample.xcodeproj -- -screen shake
+  - shake
+  - assert 'text:SwiftUI shakes: 1'
+  - assert 'text:UIKit shakes: 1'
+  - shake --direct
+  - assert 'text:SwiftUI shakes: 2'
+  - assert 'text:UIKit shakes: 2'

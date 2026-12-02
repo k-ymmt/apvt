@@ -26,6 +26,10 @@ enum AgentBackend {
         Keyboard.press(request)
     }
 
+    @MainActor static func shake(_ request: AgentRequest) -> AgentShakeResponse {
+        Shaker.handle(request)
+    }
+
     /// The host photographs the simulator's screen itself (`simctl io screenshot`).
     @MainActor static func screenshot(_ request: AgentRequest) throws -> AgentScreenshotResponse {
         throw AgentFailure("screenshot is taken by the host on the iOS Simulator (simctl io screenshot)")
