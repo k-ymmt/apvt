@@ -1,0 +1,11 @@
+# Build the Mac sample, open the settings screen, type a display name, check it stays clean.
+#   apvt flow Examples/APVTMacSample/flows/settings.yml
+# Steps run in this folder: run builds ../APVTMacSample.xcodeproj.
+app: dev.apvt.macsample
+platform: macos
+steps:
+  - run --project ../APVTMacSample.xcodeproj -- -screen settings
+  - tap '#display-name'
+  - type "${NAME:-Ada Lovelace}" --replace
+  - assert '#display-name' --visible --inside window
+  - inspect

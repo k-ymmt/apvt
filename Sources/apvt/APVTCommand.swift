@@ -24,6 +24,8 @@ struct APVT: ParsableCommand {
                                   apvt net mock|fail|rewrite <url> changes them
           apvt crash              why the app crashed: cause, file:line, what
                                   came just before
+          apvt flow f.yml         run the launch / tap / type / check steps in a
+                                  file again after each fix: ✓ / ✗ per step
 
         inspect already says how to fix what it finds; `apvt rules` is the full \
         list, not a step. Frames are points (x,y wxh) from the top-left of the \
@@ -32,8 +34,8 @@ struct APVT: ParsableCommand {
         More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
         (SKILL.md for coding agents) · apvt <command> --help
         """,
-        version: "0.6.0",
-        subcommands: [Run.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
+        version: "0.7.0",
+        subcommands: [Run.self, FlowCommand.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
                       Screenshot.self, Tap.self, TypeText.self, Net.self, Logs.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
 }
@@ -69,6 +71,23 @@ struct Guide: ParsableCommand {
              apvt assert <sel> …   check what you meant (--inside screen, …)
              apvt screenshot f.png issues outlined and labelled @N
           5. fix, rebuild, apvt launch again, apvt inspect again
+
+        FLOWS (the steps to a screen, written once)
+          apvt flow checkout.yml   runs the steps in the file, one apvt command per
+                                   line, and prints ✓ / ✗ and one line per step
+            app: dev.example.app   added as --app (launch: the app) to each step
+            device: iPhone 17 Pro  or platform: macos
+            steps:
+              - launch -- -screen checkout     (or: run -- -screen checkout)
+              - tap '#email'                   quote selectors: # is a comment
+              - type "${EMAIL:-a@b.dev}" --submit
+              - wait 0.5
+              - assert '#total' --visible --inside screen
+              - inspect
+          A failed check (inspect error, assert, verify) is ✗ and the flow goes on;
+          a step that cannot run (no match, a crash) stops it with its output.
+          Steps run in the file's folder. --from N / --until N, --var NAME=value,
+          --verbose. Exit 0 all passed, 1 a check failed, 3 stopped.
 
         NETWORK AND LOGS (the agent records from launch)
           apvt net                 the app's HTTP requests: #id method status time url
@@ -149,6 +168,8 @@ struct Skill: ParsableCommand {
        first: they are where to change the code. Do not run `apvt rules`; inspect already says
        how to fix what it found.
     3. Fix the code, `apvt run` again.
+       When the screen takes several taps to reach, write them once in a flow file and run
+       `apvt flow <file>` after each fix instead (see below).
     4. `apvt verify --baseline before.json --source .` — fixed / still there / new, and where
        the old nodes are now. Repeat 2–4 until it says `no issues left`.
 
@@ -159,6 +180,24 @@ struct Skill: ParsableCommand {
     - `apvt screenshot shot.png` — the screen with issues outlined, if you need to look.
     - `apvt assert '#id' --visible --inside screen --min-width 44` — check an intent.
     - Several simulators or apps: add `--device <udid>` / `--app <bundle-id>`.
+
+    ## Flows
+
+    A YAML file with the steps to a screen and the checks, one apvt command per line:
+
+    ```yaml
+    app: dev.example.app        # or platform: macos; device: <simulator> when several are booted
+    steps:
+      - run -- -screen checkout # or: launch -- -screen checkout
+      - tap '#email'            # quote selectors: # starts a comment
+      - type "${EMAIL:-a@b.dev}" --submit
+      - assert '#total' --visible --inside screen
+      - inspect
+    ```
+
+    `apvt flow checkout.yml` prints one ✓ / ✗ line per step. A failed check goes on; a step that
+    cannot run (no match, a crash) stops the flow and prints its output (`apvt crash` next).
+    Steps run in the file's folder. `--from N` / `--until N` run part of it.
 
     ## Network and logs
 

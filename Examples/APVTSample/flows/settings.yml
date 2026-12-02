@@ -1,0 +1,9 @@
+# The settings screen: type a display name and check the screen stays clean.
+#   apvt flow Examples/APVTSample/flows/settings.yml --device <udid>
+app: dev.apvt.sample
+steps:
+  - launch -- -screen settings
+  - tap type:TextField
+  - type "${NAME:-Ada Lovelace}" --replace
+  - assert 'text="Save changes"' --visible --inside screen
+  - inspect

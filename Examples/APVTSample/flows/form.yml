@@ -1,0 +1,10 @@
+# The form screen has planted defects: inspect fails (✗) and the flow goes on.
+#   apvt flow Examples/APVTSample/flows/form.yml --device <udid>
+app: dev.apvt.sample
+steps:
+  - launch -- -screen form
+  - tap type:TextField
+  - type you@example.com --submit
+  - assert '#submit' --visible --min-height 44
+  - inspect          # warnings only once the email is typed: ✓
+  - tap '#help'

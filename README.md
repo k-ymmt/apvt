@@ -75,6 +75,7 @@ apvt screenshot shot.png   # issues outlined and labelled @N
 apvt rules                 # what inspect checks and how to fix each
 apvt type "Buy eggs" --submit   # type into the focused text field (tap it first)
 apvt crash                 # why the app crashed: cause, file:line, what came just before
+apvt flow flows/checkout.yml    # run the launch / tap / type / check steps in a file: ✓ / ✗ per step
 apvt launch-env            # env vars that make an Xcode-launched app load the agent
 apvt status                # simulators, and the apps (simulator and macOS) that have the agent
 apvt guide                 # the long help: every command and how they fit together
@@ -163,7 +164,7 @@ builds with `xcodebuild -quiet` in Xcode's DerivedData, then `apvt launch`es the
 failed build prints its `error:` lines with paths relative to the folder, not the log.
 
 `apvt tap <selector>` taps the middle of the node's visible part. iOS: a UITouch with its
-IOHIDEvent sent through `UIApplication.sendEvent` (UIKit controls, list rows, text fields), and
+IOHIDEvent sent through `UIApplication.sendEvent` (UIKit controls, list rows; a text field is given the focus), and
 SwiftUI buttons, toggles and links outside a list pressed through accessibility, as VoiceOver
 presses them (a synthesized touch does not reach SwiftUI's gesture containers). macOS: mouse
 down and up posted to the app's own event queue. No Accessibility permission and no simulator
@@ -173,6 +174,52 @@ tap (an overlap). `--fallback` uses public API only.
 `--settle` (any command that reads the screen) takes snapshots until two in a row have the same
 layout and no request is running, up to 5 s; when the screen does not settle, it says which
 nodes kept changing.
+
+### Flows
+
+A screen that takes a launch, three taps and some typing to reach is reached again after every
+fix. Write the steps once, one apvt command per line, and run them with `apvt flow`:
+
+```yaml
+# flows/settings.yml
+app: dev.apvt.sample          # added as --app to each step (launch: as the app)
+device: iPhone 17 Pro         # optional; platform: macos for a Mac app
+steps:
+  - launch -- -screen settings
+  - tap type:TextField
+  - type "${NAME:-Ada Lovelace}" --replace
+  - assert 'text="Save changes"' --visible --inside screen
+  - inspect
+```
+
+```
+$ apvt flow flows/settings.yml
+flow flows/settings.yml: 5 steps on dev.apvt.sample
+✓ 1 launch -- -screen settings  (3.5s)  launched APVTSample (dev.apvt.sample, pid 41007) · bench-apvt; its agent answers
+✓ 2 tap type:TextField  (11.3s)  tapped @108 TextField at (201,374.5) by giving it the keyboard focus (under it: UIKitTextField)
+✓ 3 type "Ada Lovelace" --replace  (0.6s)  typed into UIKitTextField placeholder:"Display name" of APVTSample (dev.apvt.sample, pid 41007)
+✓ 4 assert 'text="Save changes"' --visible --inside screen  (0.7s)  PASS @152 Text "Save changes": visible — (36,416.7 106x20.3) on screen
+✓ 5 inspect  (0.7s)  no issues found (210 nodes checked)
+all 5 steps passed
+```
+
+A step is any of `run`, `launch`, `tap`, `type`, `inspect`, `verify`, `assert`, `query`,
+`tree`, `screenshot`, `net …`, `logs`, `crash`, `status`, or `wait <seconds>`. The flow's
+`app`, `device` and `platform` are added where the command takes them and the step does not
+give its own. Quote selectors that start with `#` (YAML comments). `${NAME}` comes from
+`--var NAME=value` or the environment, `${NAME:-text}` has a default. Steps run in the file's
+folder, so a `--baseline` or `--project` next to the flow is found from anywhere.
+
+A failed check (inspect finds an error, an assert or verify fails) is marked ✗ and the flow
+goes on; a step that cannot run (a selector that matches nothing, an app that crashed) is
+marked `!`, stops the flow and prints its output. Exit 0: all passed, 1: a check failed, 3:
+stopped. `--from N` / `--until N` run part of it, `--verbose` prints every step's output,
+`--json` gives each step's arguments, exit code and output. Examples:
+`Examples/APVTSample/flows/`, `Examples/APVTMacSample/flows/`.
+
+On iOS, `apvt tap` on a text field gives it the keyboard focus directly: in an app that has not
+shown the keyboard yet, a synthesized touch blocked it for about 15 s and left no field
+focused (iOS 27.2 simulator).
 
 ### Crashes and hangs
 

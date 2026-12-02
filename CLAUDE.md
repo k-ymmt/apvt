@@ -61,5 +61,8 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
 - Network and log capture live in `Agent/Shared` (`NetworkMonitor`, `LogMonitor`); rules and
   their JSON edits in `APVTModel` (`Network.swift`, `JSONEdit.swift`), so the host can test them.
   Nothing on the snapshot path may query the log store synchronously (about 1 s per query).
+- `apvt flow` (`Sources/APVTCore/Flow.swift`) runs each step as its own apvt process in the
+  flow file's folder; it only parses, adds `--app`/`--device`/`--platform`, and summarizes.
+  Example flows in `Examples/*/flows/` are parsed by `FlowTests`; run them after changing taps.
 - New platforms implement `Platform`; nothing above it may assume iOS. Rules that differ per
   platform (off by default, wording) are decided in `Analyzer(for:)` / `Rule`, not in the agent.

@@ -28,6 +28,19 @@ enum Tapper {
             if request.method == "activate", let element = accessibilityElement(at: screenPoint, in: window), element.accessibilityActivate() {
                 return AgentTapResponse(ok: true, method: "accessibility activation", hit: target)
             }
+            // A text field takes the focus directly. In an app that has not shown the keyboard yet,
+            // a synthesized touch gives the field focus, blocks the app for about 15 s while the
+            // keyboard comes up, and leaves no field focused (iOS 27.2 simulator); a real tap
+            // does not, and focus is all a tap on a field is for. If the field will not take it,
+            // the touch is tried.
+            if request.method != "touch", let field = editable(hit) {
+                // In a list the first keyboard's arrival can take the focus away again: ask again.
+                for _ in 0..<3 {
+                    if !field.isFirstResponder { _ = field.becomeFirstResponder() }
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+                    if field.isFirstResponder { return AgentTapResponse(ok: true, method: "focus", hit: target) }
+                }
+            }
             if request.method != "fallback", let touch = Touch(window: window, point: point, view: hit) {
                 touch.send()
                 return AgentTapResponse(ok: true, method: "touch", hit: target)
@@ -38,6 +51,13 @@ enum Tapper {
             return AgentTapResponse(ok: false, error: "nothing at (\(Int(x)),\(Int(y))) reacts to a tap without a synthesized touch", hit: target)
         }
         return AgentTapResponse(ok: false, error: "no window of the app is at (\(Int(x)),\(Int(y)))")
+    }
+
+    /// The text field or editable text view a hit lands in.
+    static func editable(_ hit: UIView) -> UIView? {
+        if let field = ancestor(hit, UITextField.self), field.isEnabled { return field }
+        if let text = ancestor(hit, UITextView.self), text.isEditable { return text }
+        return nil
     }
 
     static func describe(_ view: UIView) -> String {

@@ -115,7 +115,8 @@ struct Tap: ParsableCommand {
             let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback)
             if output.json { printJSON(report); return 0 }
             let article = "aeiou".contains(report.method.first ?? "x") ? "an" : "a"
-            var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) with \(article) \(report.method)"
+            let how = report.method == "focus" ? "by giving it the keyboard focus" : "with \(article) \(report.method)"
+            var line = "tapped \(report.node) at (\(Describe.number(report.x)),\(Describe.number(report.y))) \(how)"
             if let hit = report.hit { line += " (under it: \(hit))" }
             print(line)
             if report.covered, let hit = report.hit {

@@ -1,0 +1,7 @@
+# Crashes on purpose: the flow stops at the tap and prints why. Then: apvt crash
+app: dev.apvt.macsample
+platform: macos
+steps:
+  - run --project ../APVTMacSample.xcodeproj -- -screen trouble
+  - tap '#crash-swift'
+  - inspect
