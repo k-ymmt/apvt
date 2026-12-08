@@ -126,6 +126,20 @@ set before the first view graph. What differs from iOS:
   guess. UIKit's description has only family, weight class and size ("bold" covers semibold),
   which measured worse than the text-style guess: iOS keeps guessing, and only takes
   `lineLimit` and `minScaleFactor` from it.
+- A Text with **`.lineHeight(…)`**, and a selectable one (`.textSelection(.enabled)`), is laid
+  out with TextKit 2 (`ResolvedStyledText.TextLayoutManager`), and its debug data has no
+  attributed string: only `"<NSTextContentStorage: 0x…>"`. Without the font, the guess from the
+  frame's height took a 13pt "a" in a 21pt line (factor 1.6) for 17pt and reported it
+  `squeezed`. The agent follows that address right after the data is made (only when it is a
+  live allocation whose class is exactly `NSTextContentStorage`) and puts the storage's string
+  below the attribute, named `string` like the other one (`TextStorage`). A selectable text
+  keeps its `StyledTextContentView` under the framed node of its selection highlight; the
+  parser looks for it there.
+- The line height is in the paragraph style's description: `BaselineInterval Multiple 1.6` is
+  that many times the font's **size** (13pt text: 20.8pt a line; three lines are 62.5pt),
+  `Leading 6` the size plus 6pt, `Exact 30` 30pt (`.loose` is `Multiple 1.5`). The lines a text
+  needs are counted with the font's own line height and placed that far apart. The line limit
+  of such a text is not in the debug data (it is the text container's).
 - An icon-only label (a toolbar's "Hide Sidebar") keeps its title as a text with an empty frame;
   that is not `squeezed`.
 - A List's rows that are scrolled out keep their frames. Overlaps are judged on what is drawn:

@@ -200,6 +200,7 @@ public enum SwiftUIDebugParser {
 
         var node = makeNode(readable: readable, value: value, frame: frame, font: font, localize: state.localize)
         node.space = space
+        if resolved == nil, node.type == "Text" { resolved = ResolvedText.first(below: raw) }
         if let resolved {
             if node.type == "Text" { resolved.apply(to: &node.text) } else if looseText != nil { resolved.apply(to: &looseText) }
             if resolved.shrinks, node.type == "Text" || looseText != nil { node.addTrait("shrinksToFit") }
@@ -498,24 +499,27 @@ public enum SwiftUIDebugParser {
     }
 }
 
-/// What the debug data says about a font. SwiftUI serializes fonts only partly: a `.bold()`
-/// font loses its base style, so this is a hint the agent completes or guesses.
-/// The text SwiftUI laid out (`StyledTextContentView`): the attributed string with its real font,
-/// and the line limit. Present for texts SwiftUI has measured; newer systems record more of it.
+/// The text SwiftUI laid out (`StyledTextContentView`): the attributed string with its real font
+/// and line height, and the line limit. Present for texts SwiftUI has measured; newer systems
+/// record more of it. A text laid out with TextKit 2 (`.lineHeight(…)`, a selectable text) has
+/// no string in the debug data: the macOS agent puts it there (`TextStorage`).
 struct ResolvedText {
     var fontName: String?
     var fontSize: Double?
     var bold: Bool?
     var lineLimit: Int?
     var shrinks = false
+    /// The distance between baselines the text was given (`.lineHeight(…)`), in points.
+    var lineHeight: Double?
 
     init?(_ value: [String: Any]) {
         var found = false
-        var fontName: String?, fontSize: Double?, bold: Bool?, lineLimit: Int?, shrinks = false
+        var fontName: String?, fontSize: Double?, bold: Bool?, lineLimit: Int?, shrinks = false, lineHeight: Double?
         func walk(_ attr: [String: Any], depth: Int) {
             let name = attr["name"] as? String
             if name == "string", let string = attr["value"] as? String, let font = Self.font(in: string) {
                 (fontName, fontSize, bold) = font
+                lineHeight = Self.lineHeight(in: string, fontSize: font.size)
                 found = true
             } else if name == "lineLimit", let v = attr["value"], let n = SwiftUIDebugParser.number(v), n >= 1 {
                 lineLimit = Int(n)
@@ -528,6 +532,46 @@ struct ResolvedText {
         walk(value, depth: 0)
         guard found else { return nil }
         (self.fontName, self.fontSize, self.bold, self.lineLimit, self.shrinks) = (fontName, fontSize, bold, lineLimit, shrinks)
+        self.lineHeight = lineHeight
+    }
+
+    /// The first `StyledTextContentView` below a node, framed nodes included: a selectable text
+    /// (`.textSelection(.enabled)`) keeps it under framed nodes of its own (macOS: the selection
+    /// highlight's), where the frameless chain does not reach.
+    static func first(below raw: [String: Any], depth: Int = 0) -> ResolvedText? {
+        guard depth < 24 else { return nil }
+        for child in raw["children"] as? [[String: Any]] ?? [] {
+            let properties = child["properties"] as? [[String: Any]] ?? []
+            func attribute(_ id: Int) -> [String: Any]? {
+                properties.first { $0["id"] as? Int == id }?["attribute"] as? [String: Any]
+            }
+            if attribute(0)?["readableType"] as? String == "StyledTextContentView", let value = attribute(1), let resolved = ResolvedText(value) {
+                return resolved
+            }
+            if let resolved = first(below: child, depth: depth + 1) { return resolved }
+        }
+        return nil
+    }
+
+    /// `.lineHeight(…)` as a paragraph style's description has it, in points between baselines:
+    /// `BaselineInterval Multiple 1.6` is that many times the font's size (measured: 13pt text is
+    /// 20.8pt a line, not 1.6 of its 16pt line), `Leading 6` the size plus 6pt, `Exact 30` 30pt.
+    ///
+    /// Read in the paragraph style's own line only: the description starts with the text that
+    /// is shown, which may say anything.
+    static func lineHeight(in description: String, fontSize: Double?) -> Double? {
+        guard let style = description.range(of: "\n    NSParagraphStyle = \"") else { return nil }
+        let line = description[style.upperBound...].prefix(while: { $0 != "\n" })
+        guard let start = line.range(of: "BaselineInterval ") else { return nil }
+        let words = line[start.upperBound...].prefix(48).split(separator: " ")
+        guard words.count >= 2, let value = Double(words[1]) else { return nil }
+        let height: Double? = switch words[0] {
+        case "Exact": value
+        case "Multiple": fontSize.map { $0 * value }
+        case "Leading": fontSize.map { $0 + value }
+        default: nil
+        }
+        return height.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// The font in an attributed string's description.
@@ -553,9 +597,12 @@ struct ResolvedText {
         if let fontSize { info?.fontSize = fontSize }
         if let bold { info?.bold = bold }
         if let lineLimit { info?.maxLines = lineLimit }
+        if let lineHeight { info?.lineHeight = lineHeight }
     }
 }
 
+/// What the debug data says about a font. SwiftUI serializes fonts only partly: a `.bold()`
+/// font loses its base style, so this is a hint the agent completes or guesses.
 struct FontHint {
     var style: String?
     var size: Double?

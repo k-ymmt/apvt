@@ -77,7 +77,8 @@ being the layout frame in the hosting view's coordinates.
 - Fonts are serialized only partly (a `.bold()` font loses its style; list section fonts are not
   there at all). Without a declared font the agent picks the text style under which the string,
   wrapped at the frame's width, is as tall as the frame; issues relying on a guessed font are
-  warnings.
+  warnings (`squeezed` stays an error when the word would not fit in the smallest text style
+  either: no guess explains that).
 
 - A ScrollView's accessibility elements hang off SwiftUI's UIKit containers under the hosting
   view (`PlatformContainer`, `HostingScrollView`), not off the hosting view: the agent visits

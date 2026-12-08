@@ -23,12 +23,20 @@ enum TextMeasure {
         let ns = string as NSString
         info.fontName = font.fontName
         info.fontSize = Double(font.pointSize)
-        info.lineHeight = lineHeight(font)
         info.singleLineWidth = Double(ceil(ns.size(withAttributes: attributes).width))
         let bounding = ns.boundingRect(
             with: CGSize(width: max(width, 0.01), height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil)
-        info.requiredHeight = Double(ceil(bounding.height))
+        let natural = lineHeight(font)
+        if let given = info.lineHeight, given > 0, natural > 0 {
+            // A line height the text was given (`.lineHeight(…)`, read by the parser): the same
+            // lines, that far apart.
+            let lines = max(1, (Double(bounding.height) / natural).rounded())
+            info.requiredHeight = ceil(lines * given)
+        } else {
+            info.lineHeight = natural
+            info.requiredHeight = Double(ceil(bounding.height))
+        }
         // The longest piece a line cannot break inside: words as the system splits them, so
         // "Montgomery-Williamson" is two (it wraps at the hyphen) and CJK text is not one.
         var widest = 0.0
@@ -50,7 +58,15 @@ enum TextMeasure {
     static func swiftUIFont(for info: TextInfo, frame: Rect) -> (NSFont, guessed: Bool) {
         // The font SwiftUI resolved, when its debug data names it: no guessing.
         if let name = info.fontName, let size = info.fontSize {
-            if name.hasPrefix(".") { return (NSFont.systemFont(ofSize: size, weight: weight(of: name)), false) }
+            if name.hasPrefix(".") {
+                let system = NSFont.systemFont(ofSize: size, weight: weight(of: name))
+                // `.monospaced()`, `.rounded`, `.serif`: other faces, with other widths.
+                if let design = design(of: name), let descriptor = system.fontDescriptor.withDesign(design),
+                   let font = NSFont(descriptor: descriptor, size: size) {
+                    return (font, false)
+                }
+                return (system, false)
+            }
             if let font = NSFont(name: name, size: size) { return (font, false) }
         }
         let bold = info.bold ?? false
@@ -83,6 +99,15 @@ enum TextMeasure {
         let weights: [(String, NSFont.Weight)] = [("Ultralight", .ultraLight), ("Thin", .thin), ("Light", .light), ("Regular", .regular),
                                                   ("Medium", .medium), ("Semibold", .semibold), ("Bold", .bold), ("Heavy", .heavy), ("Black", .black)]
         return weights.first { name.hasSuffix("-" + $0.0) }?.1 ?? .regular
+    }
+
+    /// `.AppleSystemUIFontMonospaced-Regular`, `.AppleSystemUIFontRounded-Semibold`, `.NewYork-Regular`
+    /// (measured on macOS 27): the system font in another design. nil for the default one.
+    private static func design(of name: String) -> NSFontDescriptor.SystemDesign? {
+        if name.contains("Mono") { return .monospaced }
+        if name.contains("Rounded") { return .rounded }
+        if name.hasPrefix(".NewYork") || name.contains("Serif") { return .serif }
+        return nil
     }
 
     static func body() -> NSFont { NSFont.preferredFont(forTextStyle: .body) }

@@ -44,6 +44,25 @@ struct FeedScreen: View {
                     .frame(width: 140, alignment: .leading)
                     .padding(.horizontal)
                     .accessibilityIdentifier("author")
+                if #available(macOS 26.0, *) {
+                    // SwiftUI lays out a text with a line height, and a selectable one, with
+                    // TextKit 2, and records no font for it: a one-character text in a taller
+                    // line must not read as a larger font that does not fit (squeezed).
+                    HStack(spacing: 12) {
+                        Text("7")
+                            .lineHeight(.multiple(factor: 1.6))
+                            .accessibilityIdentifier("post-count")
+                        Text("posts this week")
+                            .lineHeight(.multiple(factor: 1.6))
+                        Grid(horizontalSpacing: 12) {
+                            GridRow { Text("a"); Text("1"); Text("値") }
+                        }
+                        .font(.system(size: 15))
+                        .lineHeight(.multiple(factor: 1.6))
+                        .textSelection(.enabled)
+                    }
+                    .padding(.horizontal)
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(["All", "Design", "Engineering", "Marketing", "Sales", "Support", "Research", "Operations", "Finance"], id: \.self) { tag in

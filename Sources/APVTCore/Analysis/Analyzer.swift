@@ -212,8 +212,16 @@ public struct Analyzer: Sendable {
                 let words: [Substring] = text.string.split(whereSeparator: { (c: Character) in c.isWhitespace })
                 let longest = text.longestWord ?? words.max(by: { $0.count < $1.count }).map { String($0) } ?? text.string
                 let how = e.frame.width < 1 ? "has no width" : "is \(Describe.number(e.frame.width))pt wide"
-                issues.append(Issue(rule: .squeezed, severity: .error, ref: e.ref,
-                                    message: "\(Describe.node(e)) \(Describe.frame(e.frame))\(inside) \(how), but the word \(Describe.quoted(longest)) needs \(Describe.number(word))pt: its characters wrap one per line or are not drawn",
+                // What the word needs was measured with a font. A guessed one makes this a
+                // warning, as for truncated — unless the word would not fit in the smallest
+                // text style either (caption2: 10pt on macOS, 11pt on iOS): then no guess
+                // explains it. The width at that size is scaled from the measured one, which is
+                // a little under what small sizes need (they are spaced wider).
+                let smallest = s.snapshot.platform == Snapshot.macOS ? 10.0 : 11.0
+                let inAnyFont = text.fontSize.map { $0 > 0 ? word * min(1, smallest / $0) : word } ?? 0
+                let guessed = text.fontGuessed == true && e.frame.width + 1 >= inAnyFont
+                issues.append(Issue(rule: .squeezed, severity: guessed ? .warning : .error, ref: e.ref,
+                                    message: "\(Describe.node(e)) \(Describe.frame(e.frame))\(inside) \(how), but the word \(Describe.quoted(longest)) needs \(Describe.number(word))pt: its characters wrap one per line or are not drawn\(guessed ? " (font guessed from the frame)" : "")",
                                     frame: e.frame))
                 continue
             }

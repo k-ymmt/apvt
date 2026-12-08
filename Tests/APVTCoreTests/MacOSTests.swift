@@ -241,6 +241,73 @@ struct MacSwiftUIDebugParserTests {
         #expect(resolved?.shrinks == false)
     }
 
+    /// A text with `.lineHeight(…)` is laid out with TextKit 2: its debug data names a text
+    /// storage, and the agent puts the storage's string below it (issue #1: without the font, a
+    /// 13pt "a" in a 21pt line was taken for 17pt and reported squeezed).
+    @Test func aTextLaidOutWithTextKit2IsReadFromItsStorage() throws {
+        func paragraph(_ interval: String) -> String {
+            "a{\n    NSFont = \"\\\".SFNS-Regular 13.00 pt. P [] (0x7ac3457980) fobj=0x7ac3457980, spc=3.58\\\"\";\n    NSParagraphStyle = \"Alignment Left, LineSpacing 0, LineHeight 0/0, LineHeightMultiple 0\(interval) LineBreakMode WordWrapping, Tabs (\\n    28L\\n), DefaultTabInterval 0\";\n}"
+        }
+        let multiple = paragraph(", BaselineInterval Multiple 1.6")
+        #expect(ResolvedText.lineHeight(in: multiple, fontSize: 13) == 13 * 1.6)
+        #expect(ResolvedText.lineHeight(in: paragraph(", BaselineInterval Leading 6"), fontSize: 13) == 19)
+        #expect(ResolvedText.lineHeight(in: paragraph(", BaselineInterval Exact 30"), fontSize: nil) == 30)
+        #expect(ResolvedText.lineHeight(in: multiple, fontSize: nil) == nil)
+        #expect(ResolvedText.lineHeight(in: paragraph(""), fontSize: 13) == nil)
+        // The text that is shown comes first in the description: what it says is not a setting.
+        #expect(ResolvedText.lineHeight(in: "BaselineInterval Exact 1000 " + paragraph(""), fontSize: 13) == nil)
+        #expect(ResolvedText.lineHeight(in: "BaselineInterval Exact 1000 " + multiple, fontSize: 13) == 13 * 1.6)
+
+        // As the agent completes it: the string below `text/layoutManager/textStorage`.
+        func styledText(_ string: String) -> [String: Any] {
+            ["readableType": "StyledTextContentView", "subattributes": [
+                ["name": "text", "subattributes": [["name": "layoutManager", "subattributes": [
+                    ["name": "textStorage", "readableType": "NSTextContentStorage", "value": "<NSTextContentStorage: 0x7ac304e700>",
+                     "subattributes": [["name": "string", "readableType": "NSAttributedString", "value": string]]],
+                ]]]],
+            ]]
+        }
+        let resolved = try #require(ResolvedText(styledText(multiple)))
+        #expect(resolved.fontName == ".SFNS-Regular" && resolved.fontSize == 13 && resolved.lineHeight == 13 * 1.6)
+        // Without the string (an agent that could not read the storage) nothing is resolved.
+        #expect(ResolvedText(["readableType": "StyledTextContentView", "subattributes": [
+            ["name": "text", "subattributes": [["name": "layoutManager", "subattributes": [
+                ["name": "textStorage", "readableType": "NSTextContentStorage", "value": "<NSTextContentStorage: 0x7ac304e700>"],
+            ]]]],
+        ]]) == nil)
+
+        func raw(_ type: String, value: [String: Any]? = nil, frame: (Double, Double, Double, Double)? = nil, _ children: [[String: Any]] = []) -> [String: Any] {
+            var properties: [[String: Any]] = [["id": 0, "attribute": ["readableType": type]]]
+            if let value { properties.append(["id": 1, "attribute": value]) }
+            if let frame {
+                properties.append(["id": 3, "attribute": ["value": [frame.0, frame.1]]])
+                properties.append(["id": 4, "attribute": ["value": [frame.2, frame.3]]])
+            }
+            return ["properties": properties, "children": children]
+        }
+        let key: [String: Any] = ["readableType": "Text", "subattributes": [["name": "storage", "subattributes": [
+            ["name": "anyTextStorage", "subattributes": [["name": "key", "subattributes": [["name": "key", "readableType": "String", "value": "a"]]]]],
+        ]]]]
+        let plain = raw("Text", value: key, frame: (20, 20, 7.5, 21), [raw("StyledTextContentView", value: styledText(multiple))])
+        // A selectable text keeps it below the framed node of its selection highlight.
+        let selectable = raw("Text", value: key, frame: (20, 60, 7.5, 21), [
+            raw("PlatformSelectableTextChildView", [
+                raw("ModifiedContent<PlaceholderContentView<OpacityTransition>, OpacityRendererEffect>", frame: (20, 60, 7.5, 21), [
+                    raw("AppKitTextSelectionHighlight", frame: (20, 60, 7.5, 21)),
+                    raw("StyledTextContentView", value: styledText(multiple)),
+                ]),
+            ]),
+        ])
+        let nodes = SwiftUIDebugParser.parse(nodes: [raw("VStack", frame: (0, 0, 100, 100), [plain, selectable])], localize: nil)
+        func texts(_ list: [Node]) -> [Node] { list.flatMap { ($0.type == "Text" ? [$0] : []) + texts($0.children) } }
+        let found = texts(nodes)
+        #expect(found.count == 2)
+        for text in found {
+            #expect(text.text?.string == "a" && text.text?.fontName == ".SFNS-Regular" && text.text?.fontSize == 13)
+            #expect(text.text?.lineHeight == 13 * 1.6)
+        }
+    }
+
     /// The recorded macOS screens carry what the parser took from that data.
     @Test func recordedScreensNameControlsAndFonts() throws {
         let header = try Fixture.macSnapshot("header")
@@ -249,5 +316,13 @@ struct MacSwiftUIDebugParserTests {
         let form = try Fixture.macSnapshot("form")
         let email = try #require(form.entries.first { $0.node.identifier == "email" && $0.node.source == .swiftui })
         #expect(email.node.type == "TextField" && email.node.role == .control)
+        // Texts laid out with TextKit 2 (a line height; selectable cells of a Grid): the font is
+        // read, not guessed from the taller line, and the line height is the one they were given.
+        let feed = try Fixture.macSnapshot("feed")
+        let count = try #require(feed.entries.first { $0.node.identifier == "post-count" })
+        #expect(count.node.text?.fontSize == 13 && count.node.text?.lineHeight == 13 * 1.6 && count.node.text?.fontGuessed != true)
+        #expect(count.frame.height == 21)
+        let cell = try #require(feed.entries.first { $0.node.type == "Text" && $0.node.text?.string == "値" })
+        #expect(cell.node.text?.fontSize == 15 && cell.node.text?.lineHeight == 24 && cell.node.text?.fontGuessed != true)
     }
 }

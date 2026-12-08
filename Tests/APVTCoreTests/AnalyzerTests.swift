@@ -131,6 +131,35 @@ struct AnalyzerTests {
         #expect(issue.message.contains("the word \"Follow\""))
     }
 
+    /// What a word needs is measured with a font: with a guessed one the report is a warning
+    /// that says so, as for truncated. A word that would not fit in the smallest text style
+    /// either (10pt on macOS, 11pt on iOS) is squeezed whatever its font: still an error.
+    @Test func squeezedWithAGuessedFontIsAWarning() {
+        func issues(width: Double, guessed: Bool, platform: String = Snapshot.macOS) -> [APVTCore.Issue] {
+            var info = TextInfo(string: "a")
+            info.fontGuessed = guessed ? true : nil
+            // Measured at 17pt, the word needs 9pt: about 5.3pt at 10pt.
+            (info.fontSize, info.lineHeight, info.singleLineWidth, info.requiredHeight, info.longestWordWidth, info.longestWord) = (17, 22, 9, 22, 9, "a")
+            let text = Node(source: .swiftui, type: "Text", role: .text, frame: Rect(x: 20, y: 20, width: width, height: 21), text: info)
+            let window = Node(source: .appkit, type: "NSWindow", role: .window, frame: Rect(x: 0, y: 0, width: 300, height: 300), children: [text])
+            let snapshot = Snapshot(platform: platform, app: AppInfo(bundleId: "x", name: "X", pid: 1, osVersion: "27.0"),
+                                    screen: ScreenInfo(width: 300, height: 300, scale: 2, safeArea: .zero), windows: [window])
+            return Analyzer(for: snapshot).analyze(IndexedSnapshot(snapshot)).filter { $0.rule == .squeezed }
+        }
+        // At 10pt the word needs about 5.3pt, at 11pt about 5.8pt: 4.5pt (+1) holds the first only.
+        #expect(issues(width: 4.5, guessed: true).map(\.severity) == [.warning])
+        #expect(issues(width: 4.5, guessed: true, platform: Snapshot.iOSSimulator).map(\.severity) == [.error])
+        let guessed = issues(width: 7.5, guessed: true)
+        #expect(guessed.map(\.severity) == [.warning])
+        #expect(guessed.first?.message.hasSuffix("(font guessed from the frame)") == true)
+        let read = issues(width: 7.5, guessed: false)
+        #expect(read.map(\.severity) == [.error])
+        #expect(read.first?.message.contains("guessed") == false)
+        #expect(issues(width: 3, guessed: true).map(\.severity) == [.error])
+        #expect(issues(width: 3, guessed: true).first?.message.contains("guessed") == false)
+        #expect(issues(width: 0, guessed: true).map(\.severity) == [.error])
+    }
+
     @Test func clippedNamesTheClippingAncestor() throws {
         let issue = try Fixture.issues("uikit").first { $0.rule == .clipped }!
         #expect(issue.related == [22])

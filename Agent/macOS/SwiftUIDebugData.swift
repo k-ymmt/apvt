@@ -37,7 +37,9 @@ enum SwiftUIDebugData {
     static func read(_ view: NSView) -> Result? {
         // The selector first: it is what SwiftUI itself offers, and it reads inside the update lock.
         guard view.responds(to: selector), let data = view.perform(selector)?.takeUnretainedValue() as? Data else { return nil }
-        if let nodes = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] { return Result(nodes: nodes) }
+        if let nodes = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            return Result(nodes: nodes.map(TextStorage.completed))
+        }
         // `{"error": …}`: read the tree unserialized. `_viewDebugData()` does not take the update
         // lock, and without it SwiftUI traps on a value it has to compute (measured: a Picker in
         // a grouped Form) — so only with the lock, the way `makeViewDebugData` does it.
@@ -46,7 +48,7 @@ enum SwiftUIDebugData {
         let list = source.apvtViewDebugData()
         lock.end()
         var result = Result(nodes: [])
-        result.nodes = convert(list, &result.rebuilt)
+        result.nodes = convert(list, &result.rebuilt).map(TextStorage.completed)
         return result
     }
 
@@ -137,6 +139,7 @@ enum SwiftUIDebugData {
         case let v as CGFloat: if v.isFinite { result["value"] = Double(v) }
         case let v as Double: if v.isFinite { result["value"] = v }
         case let v as Int: result["value"] = v
+        case let v as NSTextContentStorage: result["value"] = "<NSTextContentStorage: \(Unmanaged.passUnretained(v).toOpaque())>"
         default:
             guard depth < 12 else { break }
             let mirror = Mirror(reflecting: value)
@@ -149,6 +152,73 @@ enum SwiftUIDebugData {
         }
         return result
     }
+}
+
+/// The attributed string of a text SwiftUI lays out with TextKit 2.
+///
+/// A `Text` with `.lineHeight(…)` is laid out by an `NSTextLayoutManager`, and its debug data
+/// has no attributed string for it (the other texts have one, with the font, under
+/// `text/cache/string`): only `"<NSTextContentStorage: 0x…>"`, the description of the storage
+/// that holds it (measured on macOS 27). The storage is read here and its string put below that
+/// attribute, named `string` like the other one, so the parser finds the font the same way.
+@MainActor
+enum TextStorage {
+    private static let type = "NSTextContentStorage"
+
+    static func completed(_ node: [String: Any]) -> [String: Any] {
+        var node = node
+        if let properties = node["properties"] as? [[String: Any]] {
+            node["properties"] = properties.map { property in
+                guard property["id"] as? Int == 1, let value = property["attribute"] as? [String: Any],
+                      (value["readableType"] as? String)?.contains("StyledTextContentView") == true else { return property }
+                var property = property
+                property["attribute"] = completed(attribute: value, depth: 0)
+                return property
+            }
+        }
+        if let children = node["children"] as? [[String: Any]] { node["children"] = children.map(completed) }
+        return node
+    }
+
+    private static func completed(attribute: [String: Any], depth: Int) -> [String: Any] {
+        var attribute = attribute
+        if attribute["readableType"] as? String == type {
+            if let description = attribute["value"] as? String, let string = string(ofStorage: description) {
+                attribute["subattributes"] = [["name": "string", "readableType": "NSAttributedString", "flags": 0, "value": string] as [String: Any]]
+            }
+            return attribute
+        }
+        guard depth < 4, let subattributes = attribute["subattributes"] as? [[String: Any]] else { return attribute }
+        attribute["subattributes"] = subattributes.map { completed(attribute: $0, depth: depth + 1) }
+        return attribute
+    }
+
+    /// `<NSTextContentStorage: 0x7ac304e700>` → what that storage holds.
+    ///
+    /// The address was written while this debug data was made, on this thread and with nothing
+    /// run since, and the view graph keeps the storage. It is still only followed when it is a
+    /// live allocation large enough for one and its class is exactly the storage's — read from
+    /// the memory itself, since taking a reference to something that is not an object would
+    /// retain it.
+    private static func string(ofStorage description: String) -> String? {
+        let prefix = "<\(type): 0x"
+        guard description.hasPrefix(prefix), description.hasSuffix(">"),
+              let address = UInt(description.dropFirst(prefix.count).dropLast(), radix: 16),
+              address % UInt(MemoryLayout<UInt>.alignment) == 0,
+              let pointer = UnsafeRawPointer(bitPattern: address),
+              let storageClass = NSClassFromString(type), let classMask,
+              malloc_size(pointer) >= class_getInstanceSize(storageClass),
+              pointer.load(as: UInt.self) & classMask == UInt(bitPattern: Unmanaged.passUnretained(storageClass as AnyObject).toOpaque()),
+              let storage = Unmanaged<AnyObject>.fromOpaque(pointer).takeUnretainedValue() as? NSTextContentStorage,
+              let string = storage.attributedString, string.length > 0 else { return nil }
+        return string.description
+    }
+
+    /// The bits of an object's first word that are its class (`objc_debug_isa_class_mask`,
+    /// which the Objective-C runtime exports for debuggers).
+    private static let classMask: UInt? = {
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), "objc_debug_isa_class_mask")?.load(as: UInt.self)
+    }()
 }
 
 /// SwiftUI's update lock, `UpdateGroup.main`: `begin()` … `end()` is what its `ensure { }` does
