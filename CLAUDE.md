@@ -71,6 +71,12 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
   `IOSSimulatorPlatform.shakeDevice`); `Agent/iOS/Shaker.swift` only watches the motion
   overrides on the first responder's chain (and sends the shake itself for `--direct`); which
   calls are the app's and the wording are `Sources/APVTCore/Output/ShakeText.swift`.
+- Text fonts: what SwiftUI resolved for a Text (font, line limit, line height) is read from its
+  debug data by `ResolvedText` in `APVTModel/SwiftUIDebugParser.swift`. A text laid out with
+  TextKit 2 (`.lineHeight(…)`, a selectable one) has only its text storage's address there:
+  `Agent/Shared/TextStorage.swift` reads that storage, hands the parser the font's name and
+  size and the paragraph style, and keeps the font for `Agent/*/TextMeasure.swift`. The `feed`
+  screens of both samples plant such texts and must report nothing.
 - Network and log capture live in `Agent/Shared` (`NetworkMonitor`, `LogMonitor`); rules and
   their JSON edits in `APVTModel` (`Network.swift`, `JSONEdit.swift`), so the host can test them.
   Nothing on the snapshot path may query the log store synchronously (about 1 s per query).

@@ -12,7 +12,7 @@ directly with `-screen <name>`: `xcrun simctl launch booted dev.apvt.sample -scr
 | form | a 14x14 help button (also low-contrast text, which apvt does not check) | `small-target` |
 | uikit | fixed 420pt label, single-line label in 160pt, label outside a clipping card, overlapping buttons, conflicting widths | `offscreen`, `truncated`, `clipped`, `overlap`, `broken-constraint` |
 | settings | — (a Form) | nothing |
-| feed | — (vertical and horizontal ScrollViews) | nothing |
+| feed | — (vertical and horizontal ScrollViews; on iOS 26 and later, one-character texts with `.lineHeight(.multiple(factor: 1.6))` and selectable cells of a Grid) | nothing |
 | network | — (loads `Examples/api` from `http://localhost:18765`: `cd Examples/api && python3 -m http.server 18765`; `-api <url>` for another) | nothing; `apvt net rewrite` / `mock` / `fail` change what it shows |
 | trouble | — (buttons that freeze the main thread for 2 s, crash with a Swift runtime error, raise an NSException) | `apvt tap '#freeze'` then `apvt logs --level hang`; `apvt tap '#crash-swift'` then `apvt crash` |
 | perf | — (not layout: a counter that ticks 10×/s, 20 rows that take the whole `ObservableObject` but show a property that never changes, a row that takes the value, a view whose body works ~30 ms, flipped every second and by `#toggle-slow`) | `apvt perf`: slow-body SlowSummary, over-invalidation ModelRow, slow-frames; `apvt perf -- apvt tap '#toggle-slow'` |

@@ -197,6 +197,18 @@ struct NotIssuesTests {
         #expect(Analyzer().analyze(s).isEmpty)
     }
 
+    /// Texts laid out with TextKit 2 (a line height; selectable cells of a Grid): the font is the
+    /// one their storage holds, not one guessed from the taller line, and nothing is squeezed.
+    @Test func aOneCharacterTextInATallerLineIsNotSqueezed() throws {
+        let s = try Fixture.snapshot("feed")
+        let count = try #require(try NodeSelector("#post-count").select(in: s).first)
+        #expect(count.node.text?.fontSize == 17 && count.node.text?.fontGuessed != true)
+        #expect(abs((count.node.text?.lineHeight ?? 0) - 17 * 1.6) < 0.01)
+        #expect((count.node.text?.longestWordWidth ?? .infinity) <= count.frame.width + 1)
+        let cell = try #require(s.entries.first { $0.node.type == "Text" && $0.node.text?.string == "値" })
+        #expect(cell.node.text?.fontSize == 15 && cell.node.text?.lineHeight == 24 && cell.node.text?.fontGuessed != true)
+    }
+
     /// `.background(…).accessibilityIdentifier(…)` names the decorated column, not its content.
     @Test func anIdentifierOnADecoratedContainerNamesTheContainer() throws {
         let s = try Fixture.snapshot("pricing")

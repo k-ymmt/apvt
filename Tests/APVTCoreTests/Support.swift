@@ -8,6 +8,8 @@ import Foundation
 ///     xcrun simctl launch booted dev.apvt.sample -screen <name>
 ///     apvt inspect --save Tests/APVTCoreTests/Fixtures/sample-<name>.json
 ///
+/// (`sample-feed.json` is from an iPhone 17 on iOS 27.2: its texts with a line height need iOS 26.)
+///
 /// `swiftui-profile-navigation.json` is the NavigationStack hosting view's `makeViewDebugData`
 /// on the profile screen (`apvt debug swiftui-raw`, that hosting view's `data`).
 enum Fixture {

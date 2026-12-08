@@ -18,12 +18,20 @@ enum TextMeasure {
         let ns = string as NSString
         info.fontName = font.fontName
         info.fontSize = Double(font.pointSize)
-        info.lineHeight = Double(font.lineHeight)
         info.singleLineWidth = Double(ceil(ns.size(withAttributes: attributes).width))
         let bounding = ns.boundingRect(
             with: CGSize(width: max(width, 0.01), height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil)
-        info.requiredHeight = Double(ceil(bounding.height))
+        let natural = Double(font.lineHeight)
+        if let given = info.lineHeight, given > 0, natural > 0 {
+            // A line height the text was given (`.lineHeight(…)`, read by the parser): the same
+            // lines, that far apart.
+            let lines = max(1, (Double(bounding.height) / natural).rounded())
+            info.requiredHeight = ceil(lines * given)
+        } else {
+            info.lineHeight = natural
+            info.requiredHeight = Double(ceil(bounding.height))
+        }
         // The longest piece a line cannot break inside: words as the system splits them, so
         // "Montgomery-Williamson" is two (it wraps at the hyphen) and CJK text is not one.
         var widest = 0.0
@@ -43,6 +51,14 @@ enum TextMeasure {
     /// the text style under which the string, wrapped at the frame's width, is as tall as the
     /// frame: the font that explains the layout SwiftUI made. Body wins ties (SwiftUI's default).
     static func swiftUIFont(for info: TextInfo, frame: Rect) -> (UIFont, guessed: Bool) {
+        // The font SwiftUI resolved, when the text's storage was read (`TextStorage`: a text
+        // with a line height, a selectable one): no guessing.
+        if let name = info.fontName, let size = info.fontSize {
+            if let font = TextStorage.font(of: info.string, named: name, size: size) { return (font, false) }
+            // The same text under another string (an argument the parser put back differently):
+            // a font with a name of its own is still that font.
+            if !name.hasPrefix("."), let font = UIFont(name: name, size: size) { return (font, false) }
+        }
         let bold = info.bold ?? false
         if let style = info.textStyle, let ui = styles.first(where: { $0.0 == style })?.1 {
             return (apply(bold: bold, to: UIFont.preferredFont(forTextStyle: ui)), false)

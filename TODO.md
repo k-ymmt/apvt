@@ -1,22 +1,31 @@
 # TODO
 
-- iOS: a Text with `.lineHeight(…)` still gets a guessed font (issue #1 was fixed for macOS
-  only). On an iPhone 17 simulator (iOS 27.2) a body "a" with `.lineHeight(.multiple(factor:
-  1.6))` or `.exact(points: 40)`, and a 15pt "値" in a selectable Grid, are reported `squeezed`
-  — as warnings since the guessed-font rule, but they are drawn whole. `Agent/iOS/Collector.swift`
-  parses `makeViewDebugData` as it is; look whether its data names the text storage the way
-  macOS does (`"<NSTextContentStorage: 0x…>"`, see `TextStorage` in
-  `Agent/macOS/SwiftUIDebugData.swift`) and read the `UIFont` and paragraph style from it. In
-  the same run the `.font(.system(size: 15))` set on the Grid did not reach its Texts as a
-  `FontHint`. `Agent/iOS/TextMeasure.swift` `fill` also overwrites a line height the parser set.
+- iOS: a Text with no declared font is guessed from its frame's height, and the guess is off on
+  iOS 27.2 (iPhone 17): a plain body `Text("a")` (17pt, 9x20.3) is taken for 16pt, and Texts in
+  a Grid with `.font(.system(size: 15))` on the Grid for 13pt — that font does not reach them
+  as a `FontHint` (`SwiftUIDebugParser.convert`). Widths come out a little small, so a
+  truncation can be missed. These texts have their attributed string in the debug data
+  (`text/cache/string`) but no text storage to read the font from (`Agent/Shared/TextStorage.swift`
+  only covers TextKit 2 texts); UIKit's description there has the family and the size
+  (`font-family: ".SFUI-Regular"; … font-size: 15.00pt`).
 - Parser: a selectable Text (`.textSelection(.enabled)`) with a modifier of its own (for
-  example `.accessibilityIdentifier`) is not reported as a Text on macOS. The frame is on the
+  example `.accessibilityIdentifier`) is not reported as a Text, on macOS and on iOS (there the
+  node comes out as `.padding` > `ModifiedContent #id label:"a"`). On macOS the frame is on the
   modifier, the Text is frameless below it, and the only framed node under it
   (`AppKitTextSelectionHighlight`, same frame) replaces the wrapper in
   `SwiftUIDebugParser.convert` (the "holds exactly one node with the same frame" fold), so the
   text is never checked. Seen with `Text("値").font(…).lineHeight(…).textSelection(.enabled)
   .accessibilityIdentifier("selectable")`; without a modifier on the Text (set on a Grid around
   it) the Text is there, with the highlight as its child.
+- Parser: `Text("A ") + Text("approved")` (concatenated Texts) is not reported as a Text on
+  either platform (`AccessibilityAttachmentModifier #id label:"A approved"`): the parser finds
+  no string in its storage (`SwiftUIDebugParser.textString`), so it is never measured. For a
+  TextKit 2 text the storage the agent reads has the whole string (`Agent/Shared/TextStorage.swift`,
+  which leaves a string in several fonts alone).
+- Agent: two TextKit 2 texts with the same string, font name and size whose fonts differ in
+  something else (`.monospacedDigit()` on one "111111") are both measured in the plain face
+  (`TextStorage.font(of:named:size:)` answers nil for them): the node of a storage is not
+  known. The tabular one comes out narrower than it is drawn (45pt for 62pt).
 - Analyzer: `truncated` checks only the width when a frame is less than 1.5 line heights tall,
   so a text with explicit line breaks ("a\na\na\na") in a one-line frame is not reported
   (`Analyzer.truncated`, the `oneLine` branch). Older than the line height work, which only

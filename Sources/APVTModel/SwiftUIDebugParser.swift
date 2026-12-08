@@ -502,7 +502,8 @@ public enum SwiftUIDebugParser {
 /// The text SwiftUI laid out (`StyledTextContentView`): the attributed string with its real font
 /// and line height, and the line limit. Present for texts SwiftUI has measured; newer systems
 /// record more of it. A text laid out with TextKit 2 (`.lineHeight(…)`, a selectable text) has
-/// no string in the debug data: the macOS agent puts it there (`TextStorage`).
+/// no string in the debug data: the agent reads the text storage the data names, and puts the
+/// font's name and size and the paragraph style's description below it (`TextStorage`).
 struct ResolvedText {
     var fontName: String?
     var fontSize: Double?
@@ -514,13 +515,22 @@ struct ResolvedText {
 
     init?(_ value: [String: Any]) {
         var found = false
-        var fontName: String?, fontSize: Double?, bold: Bool?, lineLimit: Int?, shrinks = false, lineHeight: Double?
+        var fontName: String?, fontSize: Double?, bold: Bool?, lineLimit: Int?, shrinks = false
+        var described: String?
+        // What the agent read from the text storage of a text laid out with TextKit 2.
+        var storedName: String?, storedSize: Double?, storedStyle: String?
         func walk(_ attr: [String: Any], depth: Int) {
             let name = attr["name"] as? String
             if name == "string", let string = attr["value"] as? String, let font = Self.font(in: string) {
                 (fontName, fontSize, bold) = font
-                lineHeight = Self.lineHeight(in: string, fontSize: font.size)
+                described = string
                 found = true
+            } else if attr["readableType"] as? String == "NSTextContentStorage" {
+                for sub in attr["subattributes"] as? [[String: Any]] ?? [] {
+                    if sub["name"] as? String == "fontName", let value = sub["value"] as? String, !value.isEmpty { storedName = value }
+                    if sub["name"] as? String == "fontSize", let value = sub["value"], let size = SwiftUIDebugParser.number(value), size > 0 { storedSize = size }
+                    if sub["name"] as? String == "paragraphStyle", let value = sub["value"] as? String { storedStyle = value }
+                }
             } else if name == "lineLimit", let v = attr["value"], let n = SwiftUIDebugParser.number(v), n >= 1 {
                 lineLimit = Int(n)
             } else if name == "minScaleFactor", let v = attr["value"], let n = SwiftUIDebugParser.number(v), n < 1 {
@@ -530,9 +540,22 @@ struct ResolvedText {
             for sub in attr["subattributes"] as? [[String: Any]] ?? [] { walk(sub, depth: depth + 1) }
         }
         walk(value, depth: 0)
+        if let storedName, let storedSize {
+            (fontName, fontSize, bold) = (storedName, storedSize, Self.isHeavy(storedName))
+            found = true
+        }
         guard found else { return nil }
         (self.fontName, self.fontSize, self.bold, self.lineLimit, self.shrinks) = (fontName, fontSize, bold, lineLimit, shrinks)
-        self.lineHeight = lineHeight
+        if let storedStyle {
+            self.lineHeight = Self.lineHeight(inParagraphStyle: storedStyle[...], fontSize: fontSize)
+        } else {
+            self.lineHeight = described.flatMap { Self.lineHeight(in: $0, fontSize: fontSize) }
+        }
+    }
+
+    /// `.SFNS-Semibold`, `.SFUI-Bold`: a weight the text styles' bold has.
+    static func isHeavy(_ fontName: String) -> Bool {
+        ["Semibold", "Bold", "Heavy", "Black"].contains { fontName.hasSuffix("-" + $0) }
     }
 
     /// The first `StyledTextContentView` below a node, framed nodes included: a selectable text
@@ -561,7 +584,12 @@ struct ResolvedText {
     /// is shown, which may say anything.
     static func lineHeight(in description: String, fontSize: Double?) -> Double? {
         guard let style = description.range(of: "\n    NSParagraphStyle = \"") else { return nil }
-        let line = description[style.upperBound...].prefix(while: { $0 != "\n" })
+        return lineHeight(inParagraphStyle: description[style.upperBound...], fontSize: fontSize)
+    }
+
+    /// The same, in a paragraph style's own description (its first line: the tab stops follow).
+    static func lineHeight(inParagraphStyle style: Substring, fontSize: Double?) -> Double? {
+        let line = style.prefix(while: { $0 != "\n" })
         guard let start = line.range(of: "BaselineInterval ") else { return nil }
         let words = line[start.upperBound...].prefix(48).split(separator: " ")
         guard words.count >= 2, let value = Double(words[1]) else { return nil }
@@ -577,8 +605,11 @@ struct ResolvedText {
     /// The font in an attributed string's description.
     /// AppKit: `NSFont = "\".SFNS-Regular 13.00 pt. P [] (0x…) …\""` — the exact font;
     /// UIKit: `NSFont = "<UICTFont: 0x…> font-family: \"…\"; font-weight: bold; …; font-size: 22.00pt"`.
+    ///
+    /// Read where an attribute starts a line: the description begins with the text that is
+    /// shown, which may say `NSFont = "` itself.
     static func font(in description: String) -> (name: String?, size: Double?, bold: Bool?)? {
-        guard let start = description.range(of: "NSFont = \"") else { return nil }
+        guard let start = description.range(of: "\n    NSFont = \"") else { return nil }
         let line = description[start.upperBound...].prefix(while: { $0 != "\n" })
         // UIKit's description gives a family, "normal" or "bold" and a size: not enough to measure
         // with (a semibold reads "bold"), so the text style and the frame stay the source there.
@@ -587,8 +618,7 @@ struct ResolvedText {
         let words = line[..<end.lowerBound].split(separator: " ")
         guard words.count >= 2, let size = Double(words[words.count - 1]) else { return nil }
         let name = words.dropLast().joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: "\\\""))
-        let heavy = ["Semibold", "Bold", "Heavy", "Black"].contains { name.hasSuffix("-" + $0) }
-        return (name.isEmpty ? nil : name, size, heavy)
+        return (name.isEmpty ? nil : name, size, isHeavy(name))
     }
 
     func apply(to info: inout TextInfo?) {

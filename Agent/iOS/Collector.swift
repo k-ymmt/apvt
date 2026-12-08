@@ -50,12 +50,14 @@ struct Collector {
         var out = Data("{\"ok\":true,\"hostingViews\":[".utf8)
         var first = true
         func visit(_ view: UIView) {
-            if let data = debugData(of: view) {
+            if var data = debugData(of: view) {
                 let f = view.convert(view.bounds, to: space)
                 if !first { out.append(Data(",".utf8)) }
                 first = false
                 let header = "{\"view\":\(jsonString(NSStringFromClass(type(of: view)))),\"frame\":[\(f.minX),\(f.minY),\(f.width),\(f.height)],\"data\":"
                 out.append(Data(header.utf8))
+                // As the parser gets it: with the strings of the text storages it names.
+                if let nodes = try? debugNodes(data), let completed = try? JSONSerialization.data(withJSONObject: nodes) { data = completed }
                 out.append(data.isEmpty ? Data("[]".utf8) : data)
                 out.append(Data("}".utf8))
             }
@@ -221,11 +223,19 @@ struct Collector {
         return view.perform(Self.debugSelector)?.takeUnretainedValue() as? Data
     }
 
+    /// The debug data as JSON nodes, completed with what its text storages hold.
+    private func debugNodes(_ data: Data) throws -> [[String: Any]] {
+        guard let roots = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            throw SwiftUIDebugParser.ParseError(description: "view debug data is not an array of nodes")
+        }
+        return TextStorage.completed(roots)
+    }
+
     private mutating func swiftUINodes(in view: UIView, system: Bool) -> [Node] {
         guard let data = debugData(of: view) else { return [] }
         var nodes: [Node]
         do {
-            nodes = try SwiftUIDebugParser.parse(data, localize: Localizer.localize)
+            nodes = SwiftUIDebugParser.parse(nodes: try debugNodes(data), localize: Localizer.localize)
         } catch {
             notes.append("SwiftUI debug data of \(NSStringFromClass(type(of: view))) did not parse: \(error)")
             return []

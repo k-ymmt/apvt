@@ -58,6 +58,8 @@ enum TextMeasure {
     static func swiftUIFont(for info: TextInfo, frame: Rect) -> (NSFont, guessed: Bool) {
         // The font SwiftUI resolved, when its debug data names it: no guessing.
         if let name = info.fontName, let size = info.fontSize {
+            // The font itself, when the text's storage was read (`TextStorage`).
+            if let font = TextStorage.font(of: info.string, named: name, size: size) { return (font, false) }
             if name.hasPrefix(".") {
                 let system = NSFont.systemFont(ofSize: size, weight: weight(of: name))
                 // `.monospaced()`, `.rounded`, `.serif`: other faces, with other widths.

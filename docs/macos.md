@@ -131,10 +131,16 @@ set before the first view graph. What differs from iOS:
   attributed string: only `"<NSTextContentStorage: 0x…>"`. Without the font, the guess from the
   frame's height took a 13pt "a" in a 21pt line (factor 1.6) for 17pt and reported it
   `squeezed`. The agent follows that address right after the data is made (only when it is a
-  live allocation whose class is exactly `NSTextContentStorage`) and puts the storage's string
-  below the attribute, named `string` like the other one (`TextStorage`). A selectable text
-  keeps its `StyledTextContentView` under the framed node of its selection highlight; the
-  parser looks for it there.
+  live allocation whose class is exactly `NSTextContentStorage`) and puts what the storage
+  holds below the attribute: `fontName` and `fontSize` (from the `NSFont`'s description, which
+  has the weight: `.SFNS-Semibold`), and `paragraphStyle`, that style's description
+  (`Agent/Shared/TextStorage.swift`, for iOS too). Not the attributed string's description: it
+  starts with the text that is shown, which may read like an attribute. The `NSFont` itself is
+  kept and measured with (italic, monospaced, a face of its own: as drawn), unless two texts
+  with the same string, font name and size differ in something else (tabular digits): then
+  the font is made again from its name. A string in several fonts is left to the guess. A
+  selectable text keeps its `StyledTextContentView` under the framed node of its selection
+  highlight; the parser looks for it there.
 - The line height is in the paragraph style's description: `BaselineInterval Multiple 1.6` is
   that many times the font's **size** (13pt text: 20.8pt a line; three lines are 62.5pt),
   `Leading 6` the size plus 6pt, `Exact 30` 30pt (`.loose` is `Multiple 1.5`). The lines a text

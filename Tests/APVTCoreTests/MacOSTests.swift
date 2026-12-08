@@ -229,6 +229,9 @@ struct MacSwiftUIDebugParserTests {
         let uiKit = ResolvedText.font(in: "x{\n    NSFont = \"<UICTFont: 0x1> font-family: \\\"UICTFontTextStyleTitle2\\\"; font-weight: bold; font-style: normal; font-size: 22.00pt\";\n}")
         #expect(uiKit?.name == nil && uiKit?.size == nil)
         #expect(ResolvedText.font(in: "plain string") == nil)
+        // The text that is shown comes first, and may look like an attribute.
+        #expect(ResolvedText.font(in: "NSFont = \"\n" + appKit)?.name == ".SFNS-Semibold")
+        #expect(ResolvedText.font(in: "NSFont = \"Menlo 9.00 pt. is not set here") == nil)
 
         let resolved = ResolvedText(["readableType": "StyledTextContentView", "subattributes": [
             ["name": "text", "subattributes": [["name": "cache", "subattributes": [
@@ -258,23 +261,26 @@ struct MacSwiftUIDebugParserTests {
         #expect(ResolvedText.lineHeight(in: "BaselineInterval Exact 1000 " + paragraph(""), fontSize: 13) == nil)
         #expect(ResolvedText.lineHeight(in: "BaselineInterval Exact 1000 " + multiple, fontSize: 13) == 13 * 1.6)
 
-        // As the agent completes it: the string below `text/layoutManager/textStorage`.
-        func styledText(_ string: String) -> [String: Any] {
-            ["readableType": "StyledTextContentView", "subattributes": [
-                ["name": "text", "subattributes": [["name": "layoutManager", "subattributes": [
-                    ["name": "textStorage", "readableType": "NSTextContentStorage", "value": "<NSTextContentStorage: 0x7ac304e700>",
-                     "subattributes": [["name": "string", "readableType": "NSAttributedString", "value": string]]],
-                ]]]],
+        // As the agent completes it: what the storage holds, below `text/layoutManager/textStorage`.
+        func styledText(_ stored: [[String: Any]]?) -> [String: Any] {
+            var storage: [String: Any] = ["name": "textStorage", "readableType": "NSTextContentStorage", "value": "<NSTextContentStorage: 0x7ac304e700>"]
+            if let stored { storage["subattributes"] = stored }
+            return ["readableType": "StyledTextContentView", "subattributes": [
+                ["name": "text", "subattributes": [["name": "layoutManager", "subattributes": [storage]]]],
             ]]
         }
-        let resolved = try #require(ResolvedText(styledText(multiple)))
-        #expect(resolved.fontName == ".SFNS-Regular" && resolved.fontSize == 13 && resolved.lineHeight == 13 * 1.6)
-        // Without the string (an agent that could not read the storage) nothing is resolved.
-        #expect(ResolvedText(["readableType": "StyledTextContentView", "subattributes": [
-            ["name": "text", "subattributes": [["name": "layoutManager", "subattributes": [
-                ["name": "textStorage", "readableType": "NSTextContentStorage", "value": "<NSTextContentStorage: 0x7ac304e700>"],
-            ]]]],
-        ]]) == nil)
+        // A paragraph style's own description: the tab stops are on the lines that follow.
+        let style = "Alignment Left, LineSpacing 0, LineHeight 0/0, LineHeightMultiple 0, BaselineInterval Multiple 1.6 LineBreakMode WordWrapping, Tabs (\n    28L\n), DefaultTabInterval 0"
+        let stored: [[String: Any]] = [["name": "fontName", "value": ".SFNS-Semibold"], ["name": "fontSize", "value": 13.0], ["name": "paragraphStyle", "value": style]]
+        let resolved = try #require(ResolvedText(styledText(stored)))
+        #expect(resolved.fontName == ".SFNS-Semibold" && resolved.fontSize == 13 && resolved.bold == true && resolved.lineHeight == 13 * 1.6)
+        // No line height given: the font alone.
+        let plainStyle = try #require(ResolvedText(styledText([["name": "fontName", "value": ".SFUI-Regular"], ["name": "fontSize", "value": 17.0]])))
+        #expect(plainStyle.fontName == ".SFUI-Regular" && plainStyle.bold == false && plainStyle.lineHeight == nil)
+        // Without them (a string in several fonts, an agent that could not read the storage)
+        // nothing is resolved, and the font is guessed as before.
+        #expect(ResolvedText(styledText(nil)) == nil)
+        #expect(ResolvedText(styledText([["name": "fontName", "value": ".SFNS-Regular"]])) == nil)
 
         func raw(_ type: String, value: [String: Any]? = nil, frame: (Double, Double, Double, Double)? = nil, _ children: [[String: Any]] = []) -> [String: Any] {
             var properties: [[String: Any]] = [["id": 0, "attribute": ["readableType": type]]]
@@ -288,13 +294,13 @@ struct MacSwiftUIDebugParserTests {
         let key: [String: Any] = ["readableType": "Text", "subattributes": [["name": "storage", "subattributes": [
             ["name": "anyTextStorage", "subattributes": [["name": "key", "subattributes": [["name": "key", "readableType": "String", "value": "a"]]]]],
         ]]]]
-        let plain = raw("Text", value: key, frame: (20, 20, 7.5, 21), [raw("StyledTextContentView", value: styledText(multiple))])
+        let plain = raw("Text", value: key, frame: (20, 20, 7.5, 21), [raw("StyledTextContentView", value: styledText(stored))])
         // A selectable text keeps it below the framed node of its selection highlight.
         let selectable = raw("Text", value: key, frame: (20, 60, 7.5, 21), [
             raw("PlatformSelectableTextChildView", [
                 raw("ModifiedContent<PlaceholderContentView<OpacityTransition>, OpacityRendererEffect>", frame: (20, 60, 7.5, 21), [
                     raw("AppKitTextSelectionHighlight", frame: (20, 60, 7.5, 21)),
-                    raw("StyledTextContentView", value: styledText(multiple)),
+                    raw("StyledTextContentView", value: styledText(stored)),
                 ]),
             ]),
         ])
@@ -303,7 +309,7 @@ struct MacSwiftUIDebugParserTests {
         let found = texts(nodes)
         #expect(found.count == 2)
         for text in found {
-            #expect(text.text?.string == "a" && text.text?.fontName == ".SFNS-Regular" && text.text?.fontSize == 13)
+            #expect(text.text?.string == "a" && text.text?.fontName == ".SFNS-Semibold" && text.text?.fontSize == 13)
             #expect(text.text?.lineHeight == 13 * 1.6)
         }
     }

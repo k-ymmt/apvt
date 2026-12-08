@@ -79,6 +79,16 @@ being the layout frame in the hosting view's coordinates.
   wrapped at the frame's width, is as tall as the frame; issues relying on a guessed font are
   warnings (`squeezed` stays an error when the word would not fit in the smallest text style
   either: no guess explains that).
+- A Text with **`.lineHeight(…)`**, and a selectable one (`.textSelection(.enabled)`), is laid
+  out with TextKit 2, and its debug data has no attributed string, only
+  `"<NSTextContentStorage: 0x…>"` (the same as on macOS, see docs/macos.md). Guessed from the
+  taller line, a body "7" with a 1.6 line height was taken for a 22pt font and reported
+  `squeezed`. The agent reads that storage (`Agent/Shared/TextStorage.swift`): the font's name
+  and size and the paragraph style's description go below the attribute for the parser, and
+  the `UIFont` itself is kept and measured with, so these texts are not guessed
+  (`.SFUI-Semibold`, `.SFUIMono-Regular`, `.SFUI-RegularItalic`, `Georgia`: all as drawn). The
+  line height is read as on macOS: 17pt × 1.6 is 27.2pt a line. Texts SwiftUI lays out the
+  other way have no storage, and are guessed as before.
 
 - A ScrollView's accessibility elements hang off SwiftUI's UIKit containers under the hosting
   view (`PlatformContainer`, `HostingScrollView`), not off the hosting view: the agent visits
