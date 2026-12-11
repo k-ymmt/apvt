@@ -194,7 +194,7 @@ switch, not in the middle of its label (which does not flip it), and the tap say
 touch and, if that does not flip it, accessibility activation and then its own `setOn`.
 
 `--settle` (any command that reads the screen) takes snapshots until two in a row have the same
-layout and no request is running, up to 5 s; when the screen does not settle, it says which
+layout and no request is running, up to 5 s after the first; when the screen does not settle, it says which
 nodes kept changing.
 
 ### Flows

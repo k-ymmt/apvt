@@ -46,10 +46,16 @@ enum SwiftUIDebugData {
         view.responds(to: selector)
     }
 
+    /// What SwiftUI's own selector answers: the tree, or `{"error": …}`.
+    static func answer(of view: PlatformView) -> Data? {
+        guard view.responds(to: selector) else { return nil }
+        return view.perform(selector)?.takeUnretainedValue() as? Data
+    }
+
     /// nil: the view is not a hosting view, or its data is not what apvt understands.
     static func read(_ view: PlatformView) -> Result? {
         // The selector first: it is what SwiftUI itself offers, and it reads inside the update lock.
-        guard view.responds(to: selector), let data = view.perform(selector)?.takeUnretainedValue() as? Data else { return nil }
+        guard let data = answer(of: view) else { return nil }
         if let nodes = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
             return Result(nodes: TextStorage.completed(nodes))
         }

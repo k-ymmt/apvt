@@ -60,6 +60,12 @@ struct Collector {
                 // As the parser gets it: with the strings of the text storages it names.
                 out.append((try? JSONSerialization.data(withJSONObject: result.nodes)) ?? Data("[]".utf8))
                 out.append(Data("}".utf8))
+            } else if let data = SwiftUIDebugData.answer(of: view), (try? JSONSerialization.jsonObject(with: data)) != nil {
+                // What SwiftUI said instead, for a look at why.
+                out.append(Data("\(first ? "" : ","){\"view\":\(jsonString(NSStringFromClass(type(of: view)))),\"data\":[],\"answer\":".utf8))
+                out.append(data)
+                out.append(Data("}".utf8))
+                first = false
             }
             view.subviews.forEach(visit)
         }
