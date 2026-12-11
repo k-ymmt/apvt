@@ -167,6 +167,7 @@ public enum QueryFormatter {
                 if let w = t.singleLineWidth { metrics.append("one line needs \(Describe.number(w))pt") }
                 if let h = t.requiredHeight { metrics.append("at this width needs \(Describe.number(h))pt height") }
                 if let l = t.lineHeight { metrics.append("line \(Describe.number(l))pt") }
+                if let w = t.layoutWidth, let h = t.layoutHeight { metrics.append("laid out at \(Describe.number(w))x\(Describe.number(h))pt, drawn scaled") }
                 if let m = t.maxLines { metrics.append("numberOfLines \(m)") }
                 lines.append("  text \(Describe.quoted(t.string, limit: 80))" + (font.isEmpty ? "" : " font \(font.joined(separator: " "))"))
                 if !metrics.isEmpty { lines.append("  " + metrics.joined(separator: " · ")) }

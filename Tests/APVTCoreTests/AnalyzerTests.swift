@@ -133,6 +133,23 @@ struct AnalyzerTests {
         #expect(issue.message.contains("the word \"Follow\""))
     }
 
+    /// iOS draws a small sheet scaled (386 of 402pt): its texts are compared at the size they
+    /// were laid out at, not at the one on the screen.
+    @Test func aTextDrawnScaledIsJudgedAtItsLayoutSize() {
+        func issues(_ layout: (Double, Double)?) -> [APVTCore.Issue] {
+            var info = TextInfo(string: "In the sheet")
+            (info.lineHeight, info.singleLineWidth, info.requiredHeight, info.longestWordWidth) = (40.6, 170, 41, 82)
+            (info.layoutWidth, info.layoutHeight) = (layout?.0, layout?.1)
+            let text = Node(source: .swiftui, type: "Text", role: .text, frame: Rect(x: 119.7, y: 100, width: 162.6, height: 39), text: info)
+            let window = Node(source: .uikit, type: "UIWindow", role: .window, frame: Rect(x: 0, y: 0, width: 402, height: 874), children: [text])
+            return Analyzer().analyze(IndexedSnapshot(Snapshot(platform: Snapshot.iOSSimulator, app: AppInfo(bundleId: "x", name: "X", pid: 1, osVersion: "27.2"),
+                                                               screen: ScreenInfo(width: 402, height: 874, scale: 3, safeArea: .zero), windows: [window])))
+        }
+        #expect(issues((169.3, 40.7)).isEmpty)
+        #expect(issues((120, 40.7)).first?.message.contains("needs 170pt on one line but has 120pt") == true)
+        #expect(issues(nil).map(\.rule) == [.truncated])
+    }
+
     /// What a word needs is measured with a font: with a guessed one the report is a warning
     /// that says so, as for truncated. A word that would not fit in the smallest text style
     /// either (10pt on macOS, 11pt on iOS) is squeezed whatever its font: still an error.
@@ -217,6 +234,98 @@ struct NotIssuesTests {
         let column = try #require(try NodeSelector("#plan-free").select(in: s).first)
         #expect(column.node.type == ".background")
         #expect(column.frame.width == 150)
+    }
+}
+
+/// Issues #2, #5 and #6: screens built here node by node.
+@Suite("Split views, sheets and scroll views in clipping columns")
+struct CoveredAndScrolledTests {
+    static func text(_ string: String, _ frame: Rect) -> Node {
+        Node(source: .swiftui, type: "Text", role: .text, frame: frame, text: TextInfo(string: string))
+    }
+
+    static func view(_ type: String, _ frame: Rect, traits: [String] = [], scroll: ScrollInfo? = nil, _ children: [Node]) -> Node {
+        var node = Node(source: .uikit, type: type, role: scroll == nil ? .container : .scroll, frame: frame, scroll: scroll, children: children)
+        traits.forEach { node.addTrait($0) }
+        return node
+    }
+
+    static func indexed(_ children: [Node], platform: String = Snapshot.macOS) -> IndexedSnapshot {
+        let bounds = Rect(x: 0, y: 0, width: 400, height: 400)
+        let window = Node(source: .uikit, type: "Window", role: .window, frame: bounds, children: children)
+        return IndexedSnapshot(Snapshot(platform: platform, app: AppInfo(bundleId: "x", name: "X", pid: 1, osVersion: "27.0"),
+                                        screen: ScreenInfo(width: 400, height: 400, scale: 2, safeArea: .zero), windows: [window]))
+    }
+
+    /// UIKit's split view separator has a frame no Int holds.
+    @Test func aHugeFrameIsDescribed() {
+        let m = Double.greatestFiniteMagnitude
+        #expect(Describe.frame(Rect(x: -m / 2, y: -m / 2, width: m, height: m)) == "(-inf,-inf infxinf)")
+        #expect(Describe.number(.nan) == "nan" && Describe.number(-.infinity) == "-inf")
+        #expect(Describe.number(1234.56) == "1234.6" && Describe.number(-3) == "-3")
+    }
+
+    @Test func aSheetDoesNotOverlapTheScreenItCovers() {
+        let full = Rect(x: 0, y: 0, width: 400, height: 400), middle = Rect(x: 100, y: 180, width: 200, height: 40)
+        let behind = Self.view("UITransitionView", full, [Self.text("Behind", middle)])
+        let sheet = Self.view("UITransitionView", full, [Self.text("In the sheet", middle)])
+        #expect(Analyzer().analyze(Self.indexed([behind, sheet], platform: Snapshot.iOSSimulator)).isEmpty)
+        // Within one presentation, and for a view put on the window itself, it is an overlap.
+        let twice = Self.view("UITransitionView", full, [Self.text("A", middle), Self.text("B", middle)])
+        #expect(Analyzer().analyze(Self.indexed([twice], platform: Snapshot.iOSSimulator)).map(\.rule) == [.overlap])
+        let banner = Self.view("UIView", full, [Self.text("Banner", middle)])
+        #expect(Analyzer().analyze(Self.indexed([behind, banner], platform: Snapshot.iOSSimulator)).map(\.rule) == [.overlap])
+    }
+
+    /// A column that clips, a scroll view in it, rows scrolled out above and below.
+    static func column(_ rows: [Node], contentWidth: Double = 200, enabled: Bool = true, clipHeight: Double = 300) -> IndexedSnapshot {
+        let frame = Rect(x: 200, y: 0, width: 200, height: 300)
+        let scroll = view("NSScrollView", frame, scroll: ScrollInfo(contentWidth: contentWidth, contentHeight: 1000, offsetX: 0, offsetY: 300, enabled: enabled), rows)
+        return indexed([view("NSView", Rect(x: 200, y: 0, width: 200, height: clipHeight), traits: ["clips"], [scroll]), text("Footer", Rect(x: 210, y: 320, width: 60, height: 20))])
+    }
+
+    @Test func rowsScrolledOutOfAClippingColumnAreNotClipped() {
+        let s = Self.column([Self.text("Above", Rect(x: 210, y: -200, width: 60, height: 20)), Self.text("Shown", Rect(x: 210, y: 100, width: 60, height: 20)),
+                             Self.text("Half", Rect(x: 210, y: 290, width: 60, height: 20)), Self.text("Below", Rect(x: 210, y: 320, width: 60, height: 20))])
+        #expect(Analyzer(for: s.snapshot).analyze(s).isEmpty)
+        #expect(s.entries.first { $0.node.text?.string == "Below" }?.drawnFrame == nil)
+        #expect(s.entries.first { $0.node.text?.string == "Half" }?.drawnFrame?.height == 10)
+    }
+
+    /// `--visible` is about now, not about what can be scrolled to.
+    @Test func aRowScrolledOutOfAClippingColumnIsNotVisible() throws {
+        let s = Self.column([Self.text("Shown", Rect(x: 210, y: 100, width: 60, height: 20)), Self.text("Below", Rect(x: 210, y: 320, width: 60, height: 20))])
+        func visible(_ selector: String) throws -> Bool {
+            var spec = AssertionSpec()
+            spec.visible = true
+            return try Assertions.evaluate(spec, selector: NodeSelector(selector), in: s, issues: [], includeSystem: false).allSatisfy(\.passed)
+        }
+        #expect(try visible("text=Shown"))
+        #expect(try !visible("text=Below"))
+    }
+
+    @Test func rowsThatCannotBeScrolledToAreClipped() {
+        let below = Self.text("Below", Rect(x: 210, y: 320, width: 60, height: 20))
+        #expect(Analyzer().analyze(Self.column([below], enabled: false)).map(\.rule) == [.clipped])
+        // The column cuts 100pt off the scroll view (offset 300 of 700): its last row, at 980
+        // of 1000, never comes above the cut; one at 880 does.
+        func row(_ y: Double) -> Node { Self.text("Row", Rect(x: 210, y: y - 300, width: 60, height: 20)) }
+        #expect(Analyzer().analyze(Self.column([row(980)], clipHeight: 200)).map(\.rule) == [.clipped])
+        #expect(Analyzer().analyze(Self.column([row(880)], clipHeight: 200)).isEmpty)
+    }
+
+    @Test func whatTheColumnCutsSidewaysIsStillClipped() throws {
+        let wide = Self.text("Wide", Rect(x: 150, y: 100, width: 100, height: 20))
+        let issue = try #require(Analyzer().analyze(Self.column([wide])).first)
+        #expect(issue.rule == .clipped && issue.message.contains("50% hidden (left side)"))
+        // Unless it can be scrolled to.
+        #expect(Analyzer().analyze(Self.column([wide], contentWidth: 500)).isEmpty)
+    }
+
+    @Test func aClippingCardInsideTheScrollViewStillClips() {
+        let card = Self.view("UIView", Rect(x: 210, y: 500, width: 100, height: 20), traits: ["clips"],
+                             [Self.text("Cut", Rect(x: 210, y: 500, width: 100, height: 40))])
+        #expect(Analyzer().analyze(Self.column([card])).map(\.rule) == [.clipped])
     }
 }
 

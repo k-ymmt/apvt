@@ -14,12 +14,15 @@ public struct IndexedSnapshot: Sendable {
         public var childRefs: [Int]
         /// The visible area left after clipping ancestors that are not scroll views and do
         /// not cover the whole screen or window (those are the screen's job). nil = not clipped.
+        /// A clip outside a scroll view is open in the directions that one scrolls: what lies
+        /// past it there can be scrolled to.
         public var clipRect: Rect?
         /// The nearest clipping ancestor that produced `clipRect`.
         public var clipper: Int?
         /// The nearest ancestor that scrolls (a UIScrollView that is not a text view).
         public var scrollAncestor: Int?
-        /// What the scrolling ancestors show of their content: the intersection of their frames.
+        /// What the scrolling ancestors show of their content: the intersection of their frames
+        /// and of what clips them.
         /// nil = not inside a scroll view.
         public var viewport: Rect?
         /// Hidden, or fully transparent, itself or through an ancestor.
@@ -77,11 +80,14 @@ public struct IndexedSnapshot: Sendable {
             var childClip = clip
             var childClipper = clipper
             var childScroll = scroll
-            let scrolls = node.scroll != nil
             var childViewport = viewport
-            if scrolls {
+            if let scroll = node.scroll {
                 childScroll = ref
                 childViewport = viewport.map { $0.intersection(node.frame) ?? .zero } ?? node.frame
+                if let outer = clip {
+                    childViewport = childViewport?.intersection(outer) ?? .zero
+                    childClip = IndexedSnapshot.reachable(outer, through: scroll, frame: node.frame)
+                }
             } else if node.has("clips"), !node.frame.contains(screen, tolerance: 1) {
                 childClip = clip.flatMap { $0.intersection(node.frame) } ?? (clip == nil ? node.frame : Rect.zero)
                 childClipper = ref
@@ -100,6 +106,32 @@ public struct IndexedSnapshot: Sendable {
         }
         self.snapshot = numbered
         self.entries = entries
+    }
+
+    /// What can be brought inside `clip` by scrolling a scroll view in it: the clip, open in the
+    /// directions that scrolls. Where the clip cuts the scroll view itself, only as far as there
+    /// is content left to scroll: the last rows stay behind the cut.
+    private static func reachable(_ clip: Rect, through scroll: ScrollInfo, frame: Rect) -> Rect {
+        guard scroll.enabled else { return clip }
+        func span(_ clipMin: Double, _ clipMax: Double, _ frameMin: Double, _ frameMax: Double, content: Double, offset: Double) -> (Double, Double) {
+            let range = content - (frameMax - frameMin)
+            guard range > 0.5 else { return (clipMin, clipMax) }
+            let far = 1e9
+            let low = frameMin >= clipMin - 1 ? -far : clipMin - max(0, offset)
+            let high = frameMax <= clipMax + 1 ? far : clipMax + max(0, range - offset)
+            return (low, high)
+        }
+        let (left, right) = span(clip.minX, clip.maxX, frame.minX, frame.maxX, content: scroll.contentWidth, offset: scroll.offsetX)
+        let (top, bottom) = span(clip.minY, clip.maxY, frame.minY, frame.maxY, content: scroll.contentHeight, offset: scroll.offsetY)
+        return Rect(x: left, y: top, width: right - left, height: bottom - top)
+    }
+
+    /// iOS: the presentation a node belongs to (the screen, a sheet over it): each is a
+    /// `UITransitionView` right under the window. nil for anything else.
+    public func presentation(of e: Entry) -> Int? {
+        // ancestors: the window, then its child.
+        guard let top = e.ancestors.dropFirst().first, self[top].node.type == "UITransitionView" else { return nil }
+        return top
     }
 
     public subscript(ref: Int) -> Entry {

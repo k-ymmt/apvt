@@ -218,6 +218,10 @@ public struct TextInfo: Codable, Sendable {
     /// Width of the longest word: narrower than this and words break mid-word.
     public var longestWordWidth: Double?
     public var longestWord: String?
+    /// The size the text was laid out at, when it is drawn at another (iOS shows a small sheet
+    /// scaled to 96%): what the text needs is in these points, the node's frame in the screen's.
+    public var layoutWidth: Double?
+    public var layoutHeight: Double?
     /// A text field's placeholder; `string` is its text.
     public var placeholder: String?
 

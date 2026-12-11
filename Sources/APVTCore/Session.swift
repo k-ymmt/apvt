@@ -196,8 +196,10 @@ public enum Session {
             // System chrome (remote views, the titlebar) comes and goes on its own.
             let entries = snapshot.entries.filter { !$0.system }
             let layout = entries.map { e in
+                // (As Double: a private view's frame can be larger than an Int holds.)
+                // + 0 makes a rounded -0.0 read 0.0.
                 let f = e.frame
-                return "\(e.node.type)|\(e.node.text?.string ?? "")|\(Int(f.x.rounded())),\(Int(f.y.rounded())),\(Int(f.width.rounded())),\(Int(f.height.rounded()))"
+                return "\(e.node.type)|\(e.node.text?.string ?? "")|\(f.x.rounded() + 0),\(f.y.rounded() + 0),\(f.width.rounded()),\(f.height.rounded())"
             }
             let quiet = (snapshot.snapshot.runtime?.pending ?? 0) == 0
             let elapsed = Date().timeIntervalSince(start)
