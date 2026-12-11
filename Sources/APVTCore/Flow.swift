@@ -303,6 +303,11 @@ public enum FlowFormatter {
         return s
     }
 
+    /// What a step that passed warns of (a tap that most likely reached nothing), indented.
+    public static func warnings(_ r: FlowStepResult) -> [String] {
+        r.output.split(separator: "\n").filter { $0.hasPrefix("warning:") }.map { "    " + $0 }
+    }
+
     /// The output of a step that failed, indented, at most `limit` lines.
     public static func details(_ r: FlowStepResult, limit: Int = 40) -> [String] {
         let lines = r.output.split(separator: "\n").map(String.init)

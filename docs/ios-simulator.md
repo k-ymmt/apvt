@@ -126,6 +126,30 @@ verified with `assert`. What it hit, and what changed:
 - SwiftUI's List cells are private UIKit classes (`…ListCollectionViewCell`); being private hides
   their UIKit insides, not the SwiftUI content of their hosting views.
 
+## Taps on SwiftUI controls (iOS 27.2, iPhone 17 simulator)
+
+- In a `List`, a synthesized touch selects the cell, which presses a button of the automatic
+  style and opens a NavigationLink, but not a `.plain`, `.borderless` or `.bordered` button, nor
+  two buttons in one row. All of those are pressed by `accessibilityActivate`. In the debug data
+  only they are a `Button`; the automatic one is just its label.
+- `.onTapGesture` (debug data: `AddGestureModifier<_EndedGesture<TapGesture>, …>`, trait
+  `tapGesture`) is not reached by a UITouch handed to `sendEvent:`, in a list or outside, and
+  offers no activation. The same IOKit digitizer event put into `UIApplication _enqueueHIDEvent:`
+  reaches it, once `BKSHIDEventSetDigitizerInfo` (BackBoardServices) has addressed it to the
+  window's `_contextId`: UIKit then does the hit test and makes the touch. It worked for
+  `.onTapGesture` (count 2 too), `SpatialTapGesture` (its location is right), simultaneous and
+  high-priority ones; in lists, scroll views, buttons, a scaled sheet and landscape. Buttons and
+  UIKit controls took it too, but keep the way they are pressed. Modifier keys held on the
+  hardware keyboard do not show in it, so a tap with `--modifiers` stays a UITouch.
+- With `AccessibilityEnabled` and `ApplicationAccessibilityEnabled` (`com.apple.Accessibility`)
+  both 0, SwiftUI offers no elements and nothing is pressed. `ApplicationAccessibilityEnabled` 1
+  is enough, whatever the other one is; `apvt launch` sets it each time.
+- The first keyboard of an app on a newly made simulator: a field given the focus has it, then
+  `UIKeyboardWillShow` 0.6 s later, the main thread is blocked for about 6 s, and
+  `-[_UIRemoteKeyboards queue_failedConnection:]` resigns the first responder (5 of 6 launches).
+  Focus given again stays. The agent does so only for that loss, which it knows by the caller on
+  the stack when editing ends (`Agent/iOS/FocusKeeper.swift`).
+
 ## Keys and modifier taps (iOS 27.2, iPad Pro 11-inch simulator)
 
 - `UIApplication _enqueueHIDEvent:` and `handleKeyHIDEvent:` with an IOKit keyboard event did

@@ -92,6 +92,8 @@ struct FlowCommand: ParsableCommand {
                     for line in result.output.split(separator: "\n", omittingEmptySubsequences: false) { print("    " + line) }
                 } else if !result.passed {
                     FlowFormatter.details(result).forEach { print($0) }
+                } else {
+                    FlowFormatter.warnings(result).forEach { print($0) }
                 }
             }
             let stopped = results.last.map { $0.status >= 2 } ?? false

@@ -78,6 +78,9 @@ struct FlowTests {
         #expect(FlowRunner.summary("tap", "tapped @3 Button\nthe screen settled") == "tapped @3 Button")
 
         let ok = FlowStepResult(line: 5, step: "tap '#a'", arguments: [], status: 0, seconds: 1.24, output: "tapped", summary: "tapped")
+        #expect(FlowFormatter.warnings(ok).isEmpty)
+        let missed = FlowStepResult(line: 5, step: "tap '#a'", arguments: [], status: 0, seconds: 1, output: "tapped\nwarning: not reached\nsettled", summary: "tapped")
+        #expect(FlowFormatter.warnings(missed) == ["    warning: not reached"])
         let failed = FlowStepResult(line: 6, step: "inspect", arguments: [], status: 1, seconds: 0.6, output: "1 error", summary: "1 error")
         let stopped = FlowStepResult(line: 7, step: "tap '#b'", arguments: ["tap", "#b"], status: 3, seconds: 0, output: "error: x", summary: "error: x")
         #expect(FlowFormatter.line(1, of: 3, ok) == "✓ 1 tap '#a'  (1.2s)  tapped")

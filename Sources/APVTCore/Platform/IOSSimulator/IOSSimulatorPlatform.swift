@@ -30,14 +30,7 @@ public struct IOSSimulatorPlatform: Platform {
         try check(Simctl.spawn(device.udid, ["launchctl", "setenv", "APVT_AGENT_PATH", products.agent.path]),
                   "setting APVT_AGENT_PATH in the simulator's launchd")
 
-        // UIKit answers accessibility (identifiers of SwiftUI views come from it) only when the
-        // device says an assistive client exists. Read at app launch; invisible to the user.
-        let ax = try Simctl.spawn(device.udid, ["defaults", "read", "com.apple.Accessibility", "ApplicationAccessibilityEnabled"])
-        if ax.stdout.trimmingCharacters(in: .whitespacesAndNewlines) != "1" {
-            try check(Simctl.spawn(device.udid, ["defaults", "write", "com.apple.Accessibility", "ApplicationAccessibilityEnabled", "-bool", "true"]),
-                      "enabling application accessibility on the simulator")
-            actions.append("enabled ApplicationAccessibilityEnabled on \(device.name) (SwiftUI accessibility identifiers need it)")
-        }
+        if let action = try enableAccessibility(device) { actions.append(action) }
 
         if LegacyLLDBHook.isInstalled {
             actions += try LegacyLLDBHook.uninstall()
@@ -54,6 +47,17 @@ public struct IOSSimulatorPlatform: Platform {
         next.append("apvt inspect   # issues on the current screen")
         next.append("note: the launchd setting lasts until the simulator shuts down; run apvt setup again after a reboot")
         return SetupReport(device: "\(device.name) (\(device.runtime), \(device.udid))", actions: actions, next: next)
+    }
+
+    /// UIKit answers accessibility (identifiers of SwiftUI views and presses of its buttons come
+    /// from it) only when the device says an assistive client exists. Read at app launch;
+    /// invisible to the user. nil: it was on.
+    private func enableAccessibility(_ device: Simctl.Device) throws -> String? {
+        let ax = try Simctl.spawn(device.udid, ["defaults", "read", "com.apple.Accessibility", "ApplicationAccessibilityEnabled"])
+        if ax.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "1" { return nil }
+        try check(Simctl.spawn(device.udid, ["defaults", "write", "com.apple.Accessibility", "ApplicationAccessibilityEnabled", "-bool", "true"]),
+                  "enabling application accessibility on the simulator")
+        return "enabled ApplicationAccessibilityEnabled on \(device.name) (SwiftUI accessibility identifiers and apvt tap need it)"
     }
 
     public func teardown(_ options: SetupOptions) throws -> SetupReport {
@@ -118,6 +122,8 @@ public struct IOSSimulatorPlatform: Platform {
         } else {
             let products = try AgentBuilder.ensure()
             if products.built { actions.append("rebuilt the agent for the simulator (\(products.hash))") }
+            // Something may have switched it off since the setup (issue #4).
+            if let action = try enableAccessibility(device) { actions.append(action) }
         }
 
         var bundleId = options.app

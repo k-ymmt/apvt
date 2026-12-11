@@ -18,6 +18,7 @@ enum Keyboard {
         do { combo = try KeyCombo.parse(request.key ?? "") } catch {
             return AgentKeyResponse(ok: false, error: "\(error)")
         }
+        FocusKeeper.restore()
         let focused = Typer.firstResponder()
         if request.method == "state" {
             return AgentKeyResponse(ok: true, method: "state", focused: focused.map(Typer.describe), value: focused.flatMap { Typer.value(of: $0) })

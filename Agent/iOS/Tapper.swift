@@ -31,10 +31,14 @@ enum Tapper {
             if request.method == "switch", let result = flipSwitch(at: point, screenPoint: screenPoint, in: window, hit: hit) {
                 return result
             }
-            // A SwiftUI control outside a list takes taps through gesture containers a synthesized
+            // A SwiftUI control takes taps through gesture containers a synthesized
             // touch does not reach: it is pressed through accessibility, as VoiceOver would.
             if request.method == "activate", let element = accessibilityElement(at: screenPoint, in: window), element.accessibilityActivate() {
                 return AgentTapResponse(ok: true, method: "accessibility activation", hit: target)
+            }
+            // A SwiftUI tap gesture only sees touches that come the way the hardware's do.
+            if request.method == "gesture", HID.tap(at: screenPoint, in: window, clicks: max(1, min(request.clicks ?? 1, 3))) {
+                return AgentTapResponse(ok: true, method: (request.clicks ?? 1) == 2 ? "double HID touch event" : "HID touch event", hit: target)
             }
             // A text field takes the focus directly. In an app that has not shown the keyboard yet,
             // a synthesized touch gives the field focus, blocks the app for about 15 s while the
@@ -46,7 +50,10 @@ enum Tapper {
                 for _ in 0..<3 {
                     if !field.isFirstResponder { _ = field.becomeFirstResponder() }
                     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-                    if field.isFirstResponder { return AgentTapResponse(ok: true, method: "focus", hit: target) }
+                    if field.isFirstResponder {
+                        FocusKeeper.keep(field)
+                        return AgentTapResponse(ok: true, method: "focus", hit: target)
+                    }
                 }
             }
             if request.method != "fallback", let touch = Touch(window: window, point: point, view: hit) {
@@ -152,7 +159,7 @@ enum Tapper {
 
     /// The deepest accessibility element whose frame holds the point (screen coordinates):
     /// SwiftUI's elements are not views, they hang off the hosting view.
-    static func accessibilityElement(at point: CGPoint, in window: UIWindow) -> NSObject? {
+    static func accessibilityElement(at point: CGPoint, in root: UIView) -> NSObject? {
         var best: (NSObject, CGFloat)?
         func visit(_ object: NSObject, depth: Int) {
             guard depth < 40 else { return }
@@ -178,7 +185,7 @@ enum Tapper {
             }
             for child in children { visit(child, depth: depth + 1) }
         }
-        visit(window, depth: 0)
+        visit(root, depth: 0)
         return best?.0
     }
 
@@ -195,6 +202,11 @@ enum Tapper {
             }
             return "sendActions"
         }
+        let screen = CGPoint(x: point.x + window.frame.minX, y: point.y + window.frame.minY)
+        // A SwiftUI button in a list row: selecting the row does not press one with its own style.
+        if let row = ancestor(hit, UICollectionViewCell.self) ?? ancestor(hit, UITableViewCell.self),
+           let element = accessibilityElement(at: screen, in: row), !(element is UIView), element.accessibilityTraits.contains(.button),
+           element.accessibilityActivate() { return "accessibility activation" }
         if let cell = ancestor(hit, UITableViewCell.self), let table = ancestor(cell, UITableView.self), let path = table.indexPath(for: cell) {
             table.selectRow(at: path, animated: false, scrollPosition: .none)
             table.delegate?.tableView?(table, didSelectRowAt: path)
@@ -206,7 +218,6 @@ enum Tapper {
             collection.delegate?.collectionView?(collection, didSelectItemAt: path)
             return "collection selection"
         }
-        let screen = CGPoint(x: point.x + window.frame.minX, y: point.y + window.frame.minY)
         if let element = accessibilityElement(at: screen, in: window), element.accessibilityActivate() { return "accessibility activation" }
         var v: UIView? = hit
         while let current = v {
@@ -293,6 +304,35 @@ private enum HID {
     static func symbol<T>(_ name: String, _ type: T.Type) -> T? {
         guard let s = dlsym(handle ?? UnsafeMutableRawPointer(bitPattern: -2), name) ?? dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
         return unsafeBitCast(s, to: type)
+    }
+
+    typealias SetDigitizerInfo = @convention(c) (UnsafeMutableRawPointer, UInt32, Bool, Bool, CFString?, Double, Float) -> Void
+    typealias ContextID = @convention(c) (AnyObject, Selector) -> UInt32
+
+    /// Puts a tap where UIKit takes the hardware's events from (`_enqueueHIDEvent:`), addressed to
+    /// the window's render context: UIKit then finds the view, makes the touch and runs the
+    /// gestures itself. false: this iOS lacks what it needs, and nothing was sent.
+    @MainActor static func tap(at point: CGPoint, in window: UIWindow, clicks: Int) -> Bool {
+        let enqueue = "_enqueueHIDEvent:", contextID = NSSelectorFromString("_contextId")
+        let backBoard = dlopen("/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices", RTLD_NOW)
+        guard available, let backBoard, let function = dlsym(backBoard, "BKSHIDEventSetDigitizerInfo"),
+              Private.responds(UIApplication.self, [enqueue]),
+              let method = class_getInstanceMethod(type(of: window), contextID) else { return false }
+        let context = unsafeBitCast(method_getImplementation(method), to: ContextID.self)(window, contextID)
+        // All of them before the first is sent: a finger that went down must come up.
+        let events = (0..<clicks * 2).compactMap { event(at: point, touching: $0 % 2 == 0) }
+        guard context != 0, events.count == clicks * 2 else {
+            events.forEach { Unmanaged<AnyObject>.fromOpaque($0).release() }
+            return false
+        }
+        func send(_ event: UnsafeMutableRawPointer, then seconds: Double) {
+            unsafeBitCast(function, to: SetDigitizerInfo.self)(event, context, false, false, nil, 0, 0)
+            Private.callPointer(UIApplication.shared, enqueue, event)
+            Unmanaged<AnyObject>.fromOpaque(event).release()
+            RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+        }
+        for (i, event) in events.enumerated() { send(event, then: i == events.count - 1 ? 0.3 : 0.06) }
+        return true
     }
 
     /// A hand event holding one finger at `point` (window coordinates of the screen).

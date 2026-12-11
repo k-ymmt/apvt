@@ -279,6 +279,8 @@ extension Session {
         public var menu: String?
         /// What the tap may not have reached, said once.
         public var note: String?
+        /// Why the tap most likely did nothing.
+        public var warning: String?
     }
 
     /// How a tap is made beyond one plain press: modifier keys held, two clicks, the right button.
@@ -315,14 +317,52 @@ extension Session {
         return found.count == 1 ? found[0] : nil
     }
 
-    /// iOS: a SwiftUI button, toggle or link outside a list cell takes taps through gesture
-    /// containers that a synthesized touch does not reach; it is pressed as VoiceOver presses it.
+    /// iOS: the SwiftUI button, toggle or link a tap on the node means. It takes taps through
+    /// gesture containers that a synthesized touch does not reach, and is pressed as VoiceOver
+    /// presses it, in a list too. (A list row that is one button with the automatic style has
+    /// no such node: selecting the cell, which a touch does, presses it.)
     public static func pressedThroughAccessibility(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot) -> Bool {
         guard s.snapshot.platform == Snapshot.iOSSimulator else { return false }
         let controls: Set<String> = ["Button", "Toggle", "Link", "NavigationLink", "Menu", "Stepper", "Picker"]
         let chain = [entry.ref] + entry.ancestors.reversed()
-        guard let control = chain.lazy.map({ s[$0] }).prefix(8).first(where: { $0.node.source == .swiftui && controls.contains($0.node.type) }) else { return false }
-        return !control.ancestors.contains { s[$0].node.type.contains("Cell") }
+        return chain.lazy.map { s[$0] }.prefix(8).contains { $0.node.source == .swiftui && controls.contains($0.node.type) }
+    }
+
+    /// iOS: a SwiftUI tap gesture is what a tap on the node means: one on what it shows in its
+    /// middle, on it or around it, with no control nearer. It only sees a touch that comes the
+    /// way the hardware's do.
+    /// `clicks` > 1: a control's own gesture too, as its press answers one tap.
+    public static func reachesTapGesture(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot, clicks: Int = 1) -> Bool {
+        guard s.snapshot.platform == Snapshot.iOSSimulator else { return false }
+        // Down to what is at the middle: an identifier set after .padding and .onTapGesture is on
+        // the padding's node, the gesture on the text's.
+        let frame = (entry.visibleFrame ?? entry.frame).intersection(s.snapshot.screen.bounds) ?? entry.frame
+        let x = frame.x + frame.width / 2, y = frame.y + frame.height / 2
+        var below: [IndexedSnapshot.Entry] = []
+        while let child = (below.first ?? entry).childRefs.map({ s[$0] }).last(where: {
+            $0.node.source == .swiftui && !$0.hidden && !$0.node.hasModifier("allowsHitTesting") && $0.frame.minX <= x && x <= $0.frame.maxX && $0.frame.minY <= y && y <= $0.frame.maxY
+        }) { below.insert(child, at: 0) }
+        for e in below + [entry] + entry.ancestors.reversed().map({ s[$0] }) {
+            if e.node.source != .swiftui { return false }
+            if e.node.role == .control { return clicks > 1 && e.node.has("tapGesture") }
+            if e.node.has("tapGesture") { return true }
+        }
+        return false
+    }
+
+    /// iOS: what to say when the node got a synthesized touch (or its row was selected) although SwiftUI takes its taps
+    /// through gestures such a touch does not reach; nil: nothing to say.
+    public static func unreachedNote(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot, requested: String?, method: String?) -> String? {
+        guard s.snapshot.platform == Snapshot.iOSSimulator, let method, method.hasSuffix("touch") || method.hasSuffix("selection") else { return nil }
+        if method == "touch", requested == "activate" {
+            return "the app offers no accessibility element to press here, so the control got a synthesized touch, which SwiftUI's buttons do not see: it was most likely not pressed · apvt launch <app> turns accessibility on in the simulator and restarts the app"
+        }
+        if reachesTapGesture(entry, in: s) {
+            let advice = requested == "gesture" ? "this iOS takes no touch events from the agent: make it a Button (better for VoiceOver too), or tap it in the simulator"
+                : "a plain apvt tap runs it (no --fallback, no --modifiers)"
+            return "the node's .onTapGesture does not see a synthesized touch or a row selection on iOS: it most likely did not run · \(advice)"
+        }
+        return nil
     }
 
     /// macOS: the window of a menu that was not open before the tap.
@@ -428,6 +468,8 @@ extension Session {
             request.method = "fallback"
         } else if toggle != nil, s.snapshot.platform == Snapshot.iOSSimulator {
             request.method = "switch"
+        } else if style.modifiers.isEmpty, !style.right, Self.reachesTapGesture(entry, in: s, clicks: style.clicks) {
+            request.method = "gesture"
         } else if style.isPlain, Self.pressedThroughAccessibility(entry, in: s) {
             request.method = "activate"
         } else if !style.isPlain {
@@ -476,10 +518,11 @@ extension Session {
         }
         report.covered = toggle == nil && Self.covered(identifier: entry.node.identifier, hit: response.hit)
         if !style.modifiers.isEmpty { report.modifiers = style.modifiers.map(\.symbol).joined() }
-        if style.clicks > 1, s.snapshot.platform == Snapshot.iOSSimulator, entry.node.source == .swiftui,
+        if style.clicks > 1, s.snapshot.platform == Snapshot.iOSSimulator, entry.node.source == .swiftui, response.method?.hasSuffix("touch") == true,
            !entry.ancestors.contains(where: { s[$0].node.type.contains("Cell") }) {
             report.note = "SwiftUI's onTapGesture(count: 2) outside a list does not see synthesized touches (UIKit gesture recognizers do); check that it counted"
         }
+        if toggle == nil, let warning = Self.unreachedNote(entry, in: s, requested: request.method, method: response.method) { report.warning = warning }
         if toggle != nil || response.switchOn != nil {
             report.switchNode = toggle.map { Describe.node($0) }
             report.switchBefore = response.switchOn

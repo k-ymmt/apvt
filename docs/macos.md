@@ -207,6 +207,11 @@ focused is an error that says to click the field first.
   (`onTapGesture(count: 2)`). A right mouse down/up opens a SwiftUI `.contextMenu`: an
   `NSPopupMenuWindow` that becomes window 1, its rows `NSContextMenuItemView` (the title
   comes from their `menuItem`); a click on a row or `down`, `return` picks an item.
+- In an app that is not active, the window gives a click only to a view that answers yes to
+  `acceptsFirstMouse(for:)`: SwiftUI buttons and an `NSTextField` do, an `NSTextView` (TextEditor)
+  and `.onTapGesture` do not. Making the window key changed nothing. The agent answers yes for
+  its own clicks (told by their event number) on the class of the view hit, and the field gets
+  the focus and the gesture runs while the other app stays in front.
 - A window of an app in the background is made key (`makeKey`, the app is not activated) so
   keys reach it.
 
