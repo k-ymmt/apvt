@@ -348,8 +348,10 @@ public struct Analyzer: Sendable {
 
     /// `control` is a SwiftUI control and `view` a native view drawn inside it.
     private func hosts(_ control: IndexedSnapshot.Entry, _ view: IndexedSnapshot.Entry) -> Bool {
-        control.node.source == .swiftui && control.node.role == .control && view.node.source.isNative
-            && control.frame.contains(view.frame, tolerance: 1)
+        // A UISwitch is 63pt wide in the 61pt SwiftUI lays out for it (iOS 27).
+        let tolerance = control.node.type == "Switch" && view.node.type == "UISwitch" ? 3.0 : 1
+        return control.node.source == .swiftui && control.node.role == .control && view.node.source.isNative
+            && control.frame.contains(view.frame, tolerance: tolerance)
     }
 
     private func sameFrame(_ a: Rect, _ b: Rect) -> Bool {

@@ -463,7 +463,7 @@ Contrast is not checked.
 - **SwiftUI.** The agent sets `SWIFTUI_VIEW_DEBUG` before SwiftUI builds its first view graph and
   reads each hosting view's `makeViewDebugData()`: SwiftUI's own layout (types, frames,
   modifiers, texts). ScrollView content is mapped through the UIScrollView SwiftUI made for it.
-  On macOS that data is sometimes an error for the whole window; the agent then reads the tree
+  That data is sometimes an error for the whole hosting view; the agent then reads the tree
   unserialized, inside SwiftUI's update lock, and serializes it in parts.
 - **Network and logs.** A URLProtocol, registered and put first in the `protocolClasses` of
   every `URLSessionConfiguration.default` / `.ephemeral` (the agent loads before the app's

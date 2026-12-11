@@ -50,15 +50,15 @@ struct Collector {
         var out = Data("{\"ok\":true,\"hostingViews\":[".utf8)
         var first = true
         func visit(_ view: UIView) {
-            if var data = debugData(of: view) {
+            if let result = SwiftUIDebugData.read(view) {
                 let f = view.convert(view.bounds, to: space)
                 if !first { out.append(Data(",".utf8)) }
                 first = false
-                let header = "{\"view\":\(jsonString(NSStringFromClass(type(of: view)))),\"frame\":[\(f.minX),\(f.minY),\(f.width),\(f.height)],\"data\":"
+                let rebuilt = (try? JSONSerialization.data(withJSONObject: result.rebuilt)) ?? Data("[]".utf8)
+                let header = "{\"view\":\(jsonString(NSStringFromClass(type(of: view)))),\"frame\":[\(f.minX),\(f.minY),\(f.width),\(f.height)],\"rebuilt\":\(String(decoding: rebuilt, as: UTF8.self)),\"data\":"
                 out.append(Data(header.utf8))
                 // As the parser gets it: with the strings of the text storages it names.
-                if let nodes = try? debugNodes(data), let completed = try? JSONSerialization.data(withJSONObject: nodes) { data = completed }
-                out.append(data.isEmpty ? Data("[]".utf8) : data)
+                out.append((try? JSONSerialization.data(withJSONObject: result.nodes)) ?? Data("[]".utf8))
                 out.append(Data("}".utf8))
             }
             view.subviews.forEach(visit)
@@ -218,28 +218,12 @@ struct Collector {
         name.contains("PlatformViewHost") || name.contains("PlatformGroupContainer")
     }
 
-    private func debugData(of view: UIView) -> Data? {
-        guard view.responds(to: Self.debugSelector) else { return nil }
-        return view.perform(Self.debugSelector)?.takeUnretainedValue() as? Data
-    }
-
-    /// The debug data as JSON nodes, completed with what its text storages hold.
-    private func debugNodes(_ data: Data) throws -> [[String: Any]] {
-        guard let roots = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-            throw SwiftUIDebugParser.ParseError(description: "view debug data is not an array of nodes")
-        }
-        return TextStorage.completed(roots)
-    }
-
     private mutating func swiftUINodes(in view: UIView, system: Bool) -> [Node] {
-        guard let data = debugData(of: view) else { return [] }
-        var nodes: [Node]
-        do {
-            nodes = SwiftUIDebugParser.parse(nodes: try debugNodes(data), localize: Localizer.localize)
-        } catch {
-            notes.append("SwiftUI debug data of \(NSStringFromClass(type(of: view))) did not parse: \(error)")
+        guard let debugData = SwiftUIDebugData.read(view) else {
+            if !system { notes.append("SwiftUI's layout of \(String(describing: type(of: view)).prefix(60)) could not be read (its debug data is not in a form apvt knows); UIKit views are complete.") }
             return []
         }
+        var nodes = SwiftUIDebugParser.parse(nodes: debugData.nodes, localize: Localizer.localize)
         if nodes.isEmpty {
             if !system { emptyHostingViews += 1 }
             return []
