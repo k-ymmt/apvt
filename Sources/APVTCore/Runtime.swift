@@ -366,17 +366,22 @@ extension Session {
             }
         }
         let bounds = s.snapshot.screen.bounds
-        guard let visible = entry.visibleFrame.flatMap({ $0.intersection(bounds) }), visible.width >= 1, visible.height >= 1, !entry.hidden else {
+        guard let visible = entry.drawnFrame.flatMap({ $0.intersection(bounds) }), visible.width >= 1, visible.height >= 1, !entry.hidden else {
             throw APVTError(.usage, "\(Describe.node(entry)) \(Describe.frame(entry.frame)) is not visible on the \(s.snapshot.surfaceName)",
-                            why: entry.hidden ? "it is hidden" : "it is outside the \(s.snapshot.surfaceName) or clipped away",
+                            why: entry.hidden ? "it is hidden" : "it is outside the \(s.snapshot.surfaceName) or clipped or scrolled away",
                             fix: ["scroll it into view first (a swipe in the simulator, or a smaller --index)", "apvt query @\(entry.ref)"])
         }
         // A switch is tapped on the switch itself; on iOS it is flipped by the agent (a
         // synthesized touch does not flip one).
         var aim = visible
-        let toggle = style.isPlain ? Self.switchNode(for: entry, in: s) : nil
-        if let toggle, let frame = toggle.visibleFrame.flatMap({ $0.intersection(bounds) }), frame.width >= 1, frame.height >= 1, !toggle.hidden {
-            aim = frame
+        var toggle = style.isPlain ? Self.switchNode(for: entry, in: s) : nil
+        if let found = toggle {
+            if let frame = found.drawnFrame.flatMap({ $0.intersection(bounds) }), frame.width >= 1, frame.height >= 1, !found.hidden {
+                aim = frame
+            } else {
+                // Scrolled or clipped away: the tap is on the part of the row that shows.
+                toggle = nil
+            }
         }
         let x = aim.x + aim.width / 2, y = aim.y + aim.height / 2
         var request = AgentRequest(cmd: "tap", window: target.window)

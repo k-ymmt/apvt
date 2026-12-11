@@ -121,6 +121,13 @@ verified with `assert`. What it hit, and what changed:
 - A control other than a button or text field is a leaf: a `UISwitch` holds a 630pt-wide image view.
 - SwiftUI's List cells are private UIKit classes (`…ListCollectionViewCell`); being private hides
   their UIKit insides, not the SwiftUI content of their hosting views.
+- A `NavigationSplitView` on an iPhone holds a private `…AdaptiveColumnSeparatorView` whose frame
+  is ±`greatestFiniteMagnitude`: frames are never converted to `Int` unchecked (`Describe.number`
+  prints `inf`).
+- A sheet is in the window of the screen that presents it: each presentation is a
+  `UITransitionView` right under the `UIWindow` (the presenting screen's is the first). `overlap`
+  compares only nodes of one presentation. (A tab bar controller has a `UITransitionView` too,
+  further down: it is not a presentation.)
 
 ## Keys and modifier taps (iOS 27.2, iPad Pro 11-inch simulator)
 

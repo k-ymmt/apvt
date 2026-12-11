@@ -4,6 +4,8 @@ import Foundation
 /// How nodes, frames and numbers read in text output: short, exact, greppable.
 public enum Describe {
     public static func number(_ v: Double) -> String {
+        // UIKit gives a split view's separator a frame of ±greatestFiniteMagnitude: no Int holds it.
+        guard abs(v) < 1e15 else { return v.isNaN ? "nan" : v < 0 ? "-inf" : "inf" }
         let r = (v * 10).rounded() / 10
         if r == r.rounded() { return String(Int(r)) }
         return String(format: "%.1f", r)

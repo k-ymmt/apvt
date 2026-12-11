@@ -149,6 +149,9 @@ public enum Assertions {
                 }
                 if let clip = e.clipRect, !clip.contains(f, tolerance: 1) {
                     problems.append("clipped by @\(e.clipper ?? 0)")
+                } else if let scroll = e.scrollAncestor, let clipper = e.clipper, clipper < scroll, let viewport = e.viewport, !viewport.contains(f, tolerance: 1) {
+                    // A scroll view in a view that clips: past its edge nothing is drawn.
+                    problems.append("scrolled out of view in @\(scroll), which @\(clipper) clips")
                 }
                 add("visible", problems.isEmpty, problems.isEmpty ? "\(Describe.frame(f)) \(s.snapshot.platform == Snapshot.macOS ? "in the window" : "on screen")" : "\(Describe.frame(f)): " + problems.joined(separator: ", "))
             }

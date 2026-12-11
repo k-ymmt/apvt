@@ -178,6 +178,13 @@ GroupBox, DisclosureGroup, Menu, ProgressView, TextEditor, Label, Link.
   needs no Accessibility permission, and it works in the sandbox. AppKit's generated
   identifiers (`_NS:…`) are ignored.
 
+## Scroll views in columns that clip
+
+The column of `.inspector` is an `NSView` that clips, around the scroll view in it. SwiftUI keeps
+the rows of a `LazyVStack` that it has not placed at one stale position far outside (y -1120 for
+all of them). A clip outside a scroll view therefore counts only in the directions the scroll
+view does not scroll (`IndexedSnapshot`); what is on show is the scroll view's frame cut by it.
+
 ## Typing
 
 `apvt type` inserts through `NSTextInputClient` on the window's first responder (the field

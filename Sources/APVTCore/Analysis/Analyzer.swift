@@ -274,6 +274,8 @@ public struct Analyzer: Sendable {
                 guard a.ancestors.first == b.ancestors.first, !s.isAncestor(a.ref, of: b.ref), !s.isAncestor(b.ref, of: a.ref),
                       let va = a.drawnFrame, let vb = b.drawnFrame,
                       let shared = va.intersection(vb), shared.width > 1, shared.height > 1 else { continue }
+                // A sheet covers the screen that presents it: they share the window, not a layout.
+                if let pa = s.presentation(of: a), let pb = s.presentation(of: b), pa != pb { continue }
                 // A SwiftUI control and the native view it hosts (TextField → UITextField,
                 // TextEditor → the NSTextView inside its scroll view) are one.
                 if a.node.source != b.node.source, sameFrame(a.frame, b.frame) || hosts(a, b) || hosts(b, a) { continue }
