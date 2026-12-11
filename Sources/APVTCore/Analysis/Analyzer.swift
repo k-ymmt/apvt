@@ -206,12 +206,14 @@ public struct Analyzer: Sendable {
                s.descendants(of: e.ref).contains(where: { $0.node.text?.string == title && $0.frame.isEmpty }) {
                 continue
             }
-            if let text = e.node.text, let word = text.longestWordWidth, word > 0, e.frame.width + 1 < word,
-               e.frame.height >= (text.lineHeight ?? 1) * 0.5,
+            // The text's own points: it may be drawn scaled.
+            let width = e.node.text?.layoutWidth ?? e.frame.width, height = e.node.text?.layoutHeight ?? e.frame.height
+            if let text = e.node.text, let word = text.longestWordWidth, word > 0, width + 1 < word,
+               height >= (text.lineHeight ?? 1) * 0.5,
                e.node.source == .swiftui || (text.maxLines ?? 1) != 1 {
                 let words: [Substring] = text.string.split(whereSeparator: { (c: Character) in c.isWhitespace })
                 let longest = text.longestWord ?? words.max(by: { $0.count < $1.count }).map { String($0) } ?? text.string
-                let how = e.frame.width < 1 ? "has no width" : "is \(Describe.number(e.frame.width))pt wide"
+                let how = width < 1 ? "has no width" : "is \(Describe.number(width))pt wide"
                 // What the word needs was measured with a font. A guessed one makes this a
                 // warning, as for truncated — unless the word would not fit in the smallest
                 // text style either (caption2: 10pt on macOS, 11pt on iOS): then no guess
@@ -219,7 +221,7 @@ public struct Analyzer: Sendable {
                 // a little under what small sizes need (they are spaced wider).
                 let smallest = s.snapshot.platform == Snapshot.macOS ? 10.0 : 11.0
                 let inAnyFont = text.fontSize.map { $0 > 0 ? word * min(1, smallest / $0) : word } ?? 0
-                let guessed = text.fontGuessed == true && e.frame.width + 1 >= inAnyFont
+                let guessed = text.fontGuessed == true && width + 1 >= inAnyFont
                 issues.append(Issue(rule: .squeezed, severity: guessed ? .warning : .error, ref: e.ref,
                                     message: "\(Describe.node(e)) \(Describe.frame(e.frame))\(inside) \(how), but the word \(Describe.quoted(longest)) needs \(Describe.number(word))pt: its characters wrap one per line or are not drawn\(guessed ? " (font guessed from the frame)" : "")",
                                     frame: e.frame))
@@ -242,7 +244,7 @@ public struct Analyzer: Sendable {
             // (An AppKit label is an NSTextField that only shows text: that one is checked.)
             let appKitLabel = e.node.source == .appkit && e.node.role == .text && !e.node.type.contains("TextView")
             if (e.node.type.contains("TextField") && !appKitLabel) || e.node.type.contains("TextView") || e.node.has("shrinksToFit") { continue }
-            let w = e.frame.width, h = e.frame.height
+            let w = t.layoutWidth ?? e.frame.width, h = t.layoutHeight ?? e.frame.height
             let guessed = t.fontGuessed == true ? " (font guessed from the frame)" : ""
             let severity: Severity = t.fontGuessed == true ? .warning : .error
             let oneLine = t.maxLines == 1 || h < lineHeight * 1.5

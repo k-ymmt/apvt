@@ -118,6 +118,9 @@ verified with `assert`. What it hit, and what changed:
   (alerts, the keyboard's prediction bar — seen in Laperm's "New Vault" alert) are marked
   `system` and left out of the issues.
 - `hasAmbiguousLayout` per Auto Layout view.
+- A sheet with a small detent (`.height(200)`) is drawn scaled, 386 of 402pt wide: frames are
+  in screen points, its texts are laid out in the unscaled ones. A text carries that size
+  (`layoutWidth`, `layoutHeight`) when it differs, and is judged by it.
 - A control other than a button or text field is a leaf: a `UISwitch` holds a 630pt-wide image view.
 - SwiftUI's List cells are private UIKit classes (`…ListCollectionViewCell`); being private hides
   their UIKit insides, not the SwiftUI content of their hosting views.

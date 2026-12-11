@@ -131,6 +131,23 @@ struct AnalyzerTests {
         #expect(issue.message.contains("the word \"Follow\""))
     }
 
+    /// iOS draws a small sheet scaled (386 of 402pt): its texts are compared at the size they
+    /// were laid out at, not at the one on the screen.
+    @Test func aTextDrawnScaledIsJudgedAtItsLayoutSize() {
+        func issues(_ layout: (Double, Double)?) -> [APVTCore.Issue] {
+            var info = TextInfo(string: "In the sheet")
+            (info.lineHeight, info.singleLineWidth, info.requiredHeight, info.longestWordWidth) = (40.6, 170, 41, 82)
+            (info.layoutWidth, info.layoutHeight) = (layout?.0, layout?.1)
+            let text = Node(source: .swiftui, type: "Text", role: .text, frame: Rect(x: 119.7, y: 100, width: 162.6, height: 39), text: info)
+            let window = Node(source: .uikit, type: "UIWindow", role: .window, frame: Rect(x: 0, y: 0, width: 402, height: 874), children: [text])
+            return Analyzer().analyze(IndexedSnapshot(Snapshot(platform: Snapshot.iOSSimulator, app: AppInfo(bundleId: "x", name: "X", pid: 1, osVersion: "27.2"),
+                                                               screen: ScreenInfo(width: 402, height: 874, scale: 3, safeArea: .zero), windows: [window])))
+        }
+        #expect(issues((169.3, 40.7)).isEmpty)
+        #expect(issues((120, 40.7)).first?.message.contains("needs 170pt on one line but has 120pt") == true)
+        #expect(issues(nil).map(\.rule) == [.truncated])
+    }
+
     /// What a word needs is measured with a font: with a guessed one the report is a warning
     /// that says so, as for truncated. A word that would not fit in the smallest text style
     /// either (10pt on macOS, 11pt on iOS) is squeezed whatever its font: still an error.

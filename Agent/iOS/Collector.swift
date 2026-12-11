@@ -120,6 +120,7 @@ struct Collector {
                                      offsetX: scroll.contentOffset.x, offsetY: scroll.contentOffset.y, enabled: scroll.isScrollEnabled)
         }
         node.text = text(of: view)
+        node.text?.laidOut(at: view.bounds.size, drawnAt: node.frame)
         if let label = view as? UILabel, label.adjustsFontSizeToFitWidth { node.addTrait("shrinksToFit") }
         if let label = view.accessibilityLabel, !label.isEmpty, label != node.text?.string, !(view is UILabel) {
             node.label = label
@@ -285,6 +286,7 @@ struct Collector {
         } else {
             node.frame = rect(view.convert(f, to: space))
         }
+        node.text?.laidOut(at: f.size, drawnAt: node.frame)
         node.space = nil
         if let k = node.contentSpace, let scrollView = spaces[k] {
             node.scroll = ScrollInfo(contentWidth: scrollView.contentSize.width, contentHeight: scrollView.contentSize.height,
@@ -301,11 +303,13 @@ struct Collector {
     private func measure(_ node: Node) -> Node {
         var node = node
         if var info = node.text, node.type == "Text" || node.has("textNotLaidOut") {
+            var frame = node.frame
+            if let width = info.layoutWidth, let height = info.layoutHeight { (frame.width, frame.height) = (width, height) }
             // Text that was not laid out says nothing about its font through the frame: body.
             let (font, guessed) = node.has("textNotLaidOut") && info.textStyle == nil && info.fontSize == nil
                 ? (UIFont.preferredFont(forTextStyle: .body), true)
-                : TextMeasure.swiftUIFont(for: info, frame: node.frame)
-            TextMeasure.fill(&info, font: font, width: node.frame.width)
+                : TextMeasure.swiftUIFont(for: info, frame: frame)
+            TextMeasure.fill(&info, font: font, width: frame.width)
             if guessed { info.fontGuessed = true }
             node.text = info
         }
@@ -353,5 +357,14 @@ struct Collector {
         }
         walk(view)
         return result
+    }
+}
+
+private extension TextInfo {
+    /// Kept only when the two differ: the view, or one it is in, has a transform.
+    mutating func laidOut(at size: CGSize, drawnAt frame: Rect) {
+        guard abs(Double(size.width) - frame.width) > 0.01 || abs(Double(size.height) - frame.height) > 0.01 else { return }
+        layoutWidth = Double(size.width)
+        layoutHeight = Double(size.height)
     }
 }
