@@ -20,15 +20,16 @@ enum FocusKeeper {
         observing = true
         for name in [UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
-                let ended = note.object as? UIView
+                // Posted by UIKit on the main thread; the app may post its own anywhere.
+                guard Thread.isMainThread, let ended = note.object as? UIView else { return }
                 MainActor.assumeIsolated { editingEnded(ended) }
             }
         }
     }
 
     /// Posted while the focus is being given up, so the caller is on the stack.
-    private static func editingEnded(_ view: UIView?) {
-        guard let view, view === field else { return }
+    private static func editingEnded(_ view: UIView) {
+        guard view === field else { return }
         guard attempts > 0, Thread.callStackSymbols.contains(where: { $0.contains("_UIRemoteKeyboards") }) else {
             field = nil
             return
@@ -42,7 +43,9 @@ enum FocusKeeper {
     static func restore() {
         guard lost else { return }
         lost = false
-        guard let field, field.window != nil, Typer.firstResponder() == nil else { return }
+        guard let field, field.window != nil, Typer.firstResponder() == nil,
+              // A view controller the app gave the focus since.
+              Shaker.firstResponder()?.isFirstResponder != true else { return }
         _ = field.becomeFirstResponder()
     }
 }

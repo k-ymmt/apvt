@@ -73,7 +73,7 @@ enum Shaker {
 
     /// The first responder, found the way UIKit finds the target of an action sent to nil: an
     /// action every responder has (added once, under the agent's own name) is sent to nil.
-    private static func firstResponder() -> UIResponder? {
+    static func firstResponder() -> UIResponder? {
         let selector = NSSelectorFromString("apvt_captureFirstResponder:")
         if !UIResponder.instancesRespond(to: selector) {
             let block: @convention(block) (UIResponder, AnyObject?) -> Void = { responder, _ in captured = responder }
