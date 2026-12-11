@@ -194,7 +194,7 @@ switch, not in the middle of its label (which does not flip it), and the tap say
 touch and, if that does not flip it, accessibility activation and then its own `setOn`.
 
 `--settle` (any command that reads the screen) takes snapshots until two in a row have the same
-layout and no request is running, up to 5 s; when the screen does not settle, it says which
+layout and no request is running, up to 5 s after the first; when the screen does not settle, it says which
 nodes kept changing.
 
 ### Flows
@@ -463,7 +463,7 @@ Contrast is not checked.
 - **SwiftUI.** The agent sets `SWIFTUI_VIEW_DEBUG` before SwiftUI builds its first view graph and
   reads each hosting view's `makeViewDebugData()`: SwiftUI's own layout (types, frames,
   modifiers, texts). ScrollView content is mapped through the UIScrollView SwiftUI made for it.
-  On macOS that data is sometimes an error for the whole window; the agent then reads the tree
+  That data is sometimes an error for the whole hosting view; the agent then reads the tree
   unserialized, inside SwiftUI's update lock, and serializes it in parts.
 - **Network and logs.** A URLProtocol, registered and put first in the `protocolClasses` of
   every `URLSessionConfiguration.default` / `.ephemeral` (the agent loads before the app's

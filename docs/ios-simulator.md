@@ -68,6 +68,10 @@ being the layout frame in the hosting view's coordinates.
   `SystemScrollView` node. The UIScrollView SwiftUI creates for it (`HostingScrollView`) has the
   same content size and converts those coordinates to the screen.
 - `.offset` leaves the layout frame where it was; descendants carry the moved frame.
+- The whole debug data can be `{"error": …}`, as on macOS (docs/macos.md): with a NavigationLink
+  outside a List in a NavigationStack, all of the stack's content. It is read the same way, in
+  parts (`Agent/Shared/SwiftUIDebugData.swift`); nothing had to be rebuilt in the screens tried.
+- The first read after a launch takes 5 to 6 s (type names), later ones under 1 s.
 - Accessibility identifiers are not in the debug data. They come from the accessibility
   elements (`ApplicationAccessibilityEnabled` on the device, which `apvt setup` sets) matched by
   frame; an identifier set on a container reaches every element inside, so a group of elements

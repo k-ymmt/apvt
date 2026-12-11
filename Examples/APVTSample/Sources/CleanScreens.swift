@@ -29,6 +29,8 @@ struct SettingsScreen: View {
 }
 
 struct FeedScreen: View {
+    @State private var unreadOnly = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -57,6 +59,16 @@ struct FeedScreen: View {
                     }
                     .padding(.horizontal)
                 }
+                // SwiftUI cannot encode a NavigationLink outside a List: with one on the screen it
+                // answers an error for all of it, and the agent reads it in parts. The switch
+                // is drawn 2pt wider than SwiftUI's own frame for it: not an overlap.
+                HStack {
+                    NavigationLink { Text("All posts") } label: { Text("All posts").frame(minHeight: 44) }
+                        .accessibilityIdentifier("all-posts")
+                    Spacer()
+                    Toggle("Unread only", isOn: $unreadOnly).fixedSize()
+                }
+                .padding(.horizontal)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(["All", "Design", "Engineering", "Marketing", "Sales", "Support", "Research"], id: \.self) { tag in

@@ -1,6 +1,12 @@
-import AppKit
 import Foundation
 import SwiftUI
+#if os(macOS)
+import AppKit
+typealias PlatformView = NSView
+#else
+import UIKit
+typealias PlatformView = UIView
+#endif
 
 /// A hosting view of any content type, asked for SwiftUI's own record of its view tree.
 @MainActor
@@ -8,15 +14,22 @@ protocol ViewDebugDataSource {
     func apvtViewDebugData() -> [_ViewDebug.Data]
 }
 
+#if os(macOS)
 extension NSHostingView: ViewDebugDataSource {
     func apvtViewDebugData() -> [_ViewDebug.Data] { _viewDebugData() }
 }
+#else
+extension _UIHostingView: ViewDebugDataSource {
+    func apvtViewDebugData() -> [_ViewDebug.Data] { _viewDebugData() }
+}
+#endif
 
 /// SwiftUI's view debug data as the JSON nodes `SwiftUIDebugParser` reads.
 ///
-/// `makeViewDebugData` serializes the whole tree at once, and on macOS one value SwiftUI cannot
-/// encode makes it answer `{"error": …}` for all of it (measured on macOS 27 with a Picker or a
-/// Button in a grouped Form, and with NavigationSplitView). So the tree is serialized here in
+/// `makeViewDebugData` serializes the whole tree at once, and one value SwiftUI cannot encode
+/// makes it answer `{"error": …}` for all of it (measured on macOS 27 with a Picker or a Button
+/// in a grouped Form, and with NavigationSplitView; on iOS 27 with a NavigationLink outside a
+/// List). So the tree is serialized here in
 /// parts: whatever serializes is taken as it is, and a node that does not is rebuilt from its
 /// type, position and size, with its children serialized on their own.
 @MainActor
@@ -29,14 +42,20 @@ enum SwiftUIDebugData {
 
     private static let selector = NSSelectorFromString("makeViewDebugData")
 
-    static func isHostingView(_ view: NSView) -> Bool {
+    static func isHostingView(_ view: PlatformView) -> Bool {
         view.responds(to: selector)
     }
 
+    /// What SwiftUI's own selector answers: the tree, or `{"error": …}`.
+    static func answer(of view: PlatformView) -> Data? {
+        guard view.responds(to: selector) else { return nil }
+        return view.perform(selector)?.takeUnretainedValue() as? Data
+    }
+
     /// nil: the view is not a hosting view, or its data is not what apvt understands.
-    static func read(_ view: NSView) -> Result? {
+    static func read(_ view: PlatformView) -> Result? {
         // The selector first: it is what SwiftUI itself offers, and it reads inside the update lock.
-        guard view.responds(to: selector), let data = view.perform(selector)?.takeUnretainedValue() as? Data else { return nil }
+        guard let data = answer(of: view) else { return nil }
         if let nodes = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
             return Result(nodes: TextStorage.completed(nodes))
         }

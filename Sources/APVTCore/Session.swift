@@ -185,9 +185,14 @@ public enum Session {
     /// a spinner or a load finished), or until the timeout.
     public static func settled(_ connection: Connection, window: String?, timeout: Double) throws -> Settled {
         let start = Date()
+        // The first look at an app can take 5 s by itself (SwiftUI's types are looked up then):
+        // the time the screen has to settle starts after it.
+        var looked: Date?
         var previous: [String]?
         while true {
             let snapshot = IndexedSnapshot(try connection.snapshot(window: window))
+            let waited = looked.map { Date().timeIntervalSince($0) } ?? 0
+            looked = looked ?? Date()
             // System chrome (remote views, the titlebar) comes and goes on its own.
             let entries = snapshot.entries.filter { !$0.system }
             let layout = entries.map { e in
@@ -197,7 +202,7 @@ public enum Session {
             let quiet = (snapshot.snapshot.runtime?.pending ?? 0) == 0
             let elapsed = Date().timeIntervalSince(start)
             if quiet, layout == previous { return Settled(snapshot: snapshot, seconds: elapsed, settled: true) }
-            if elapsed >= timeout, previous != nil {
+            if waited >= timeout, previous != nil {
                 var s = snapshot
                 var why = quiet ? "something moving" : "\(snapshot.snapshot.runtime?.pending ?? 0) request(s) still running"
                 if quiet, let previous {
