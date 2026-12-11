@@ -170,8 +170,9 @@ failed build prints its `error:` lines with paths relative to the folder, not th
 `apvt tap <selector>` taps the middle of the node's visible part. iOS: a UITouch with its
 IOHIDEvent sent through `UIApplication.sendEvent` (UIKit controls, list rows; a text field is given the focus), and
 SwiftUI buttons, toggles and links pressed through accessibility, as VoiceOver
-presses them (a synthesized touch does not reach SwiftUI's gesture containers). What only has an
-`.onTapGesture` cannot be pressed that way: the tap warns that it most likely did not run. macOS:
+presses them (a synthesized touch does not reach SwiftUI's gesture containers). A view with an
+`.onTapGesture` gets a touch event where UIKit takes the hardware's, which its gesture does see
+(not with `--modifiers` or `--fallback`: the tap then warns that it most likely did not run). macOS:
 mouse down and up posted to the app's own event queue; the app may be in the background and
 stays there. No Accessibility permission and no simulator
 window are needed. It then waits until the screen settles and says when another view took the

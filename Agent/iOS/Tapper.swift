@@ -36,6 +36,10 @@ enum Tapper {
             if request.method == "activate", let element = accessibilityElement(at: screenPoint, in: window), element.accessibilityActivate() {
                 return AgentTapResponse(ok: true, method: "accessibility activation", hit: target)
             }
+            // A SwiftUI tap gesture only sees touches that come the way the hardware's do.
+            if request.method == "gesture", HID.tap(at: screenPoint, in: window, clicks: max(1, min(request.clicks ?? 1, 3))) {
+                return AgentTapResponse(ok: true, method: (request.clicks ?? 1) == 2 ? "double HID touch event" : "HID touch event", hit: target)
+            }
             // A text field takes the focus directly. In an app that has not shown the keyboard yet,
             // a synthesized touch gives the field focus, blocks the app for about 15 s while the
             // keyboard comes up, and leaves no field focused (iOS 27.2 simulator); a real tap
@@ -300,6 +304,35 @@ private enum HID {
     static func symbol<T>(_ name: String, _ type: T.Type) -> T? {
         guard let s = dlsym(handle ?? UnsafeMutableRawPointer(bitPattern: -2), name) ?? dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
         return unsafeBitCast(s, to: type)
+    }
+
+    typealias SetDigitizerInfo = @convention(c) (UnsafeMutableRawPointer, UInt32, Bool, Bool, CFString?, Double, Float) -> Void
+    typealias ContextID = @convention(c) (AnyObject, Selector) -> UInt32
+
+    /// Puts a tap where UIKit takes the hardware's events from (`_enqueueHIDEvent:`), addressed to
+    /// the window's render context: UIKit then finds the view, makes the touch and runs the
+    /// gestures itself. false: this iOS lacks what it needs, and nothing was sent.
+    @MainActor static func tap(at point: CGPoint, in window: UIWindow, clicks: Int) -> Bool {
+        let enqueue = "_enqueueHIDEvent:", contextID = NSSelectorFromString("_contextId")
+        let backBoard = dlopen("/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices", RTLD_NOW)
+        guard available, let backBoard, let function = dlsym(backBoard, "BKSHIDEventSetDigitizerInfo"),
+              Private.responds(UIApplication.self, [enqueue]),
+              let method = class_getInstanceMethod(type(of: window), contextID) else { return false }
+        let context = unsafeBitCast(method_getImplementation(method), to: ContextID.self)(window, contextID)
+        guard context != 0, let down = event(at: point, touching: true) else { return false }
+        func send(_ event: UnsafeMutableRawPointer, then seconds: Double) {
+            unsafeBitCast(function, to: SetDigitizerInfo.self)(event, context, false, false, nil, 0, 0)
+            Private.callPointer(UIApplication.shared, enqueue, event)
+            Unmanaged<AnyObject>.fromOpaque(event).release()
+            RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+        }
+        for click in 1...clicks {
+            guard let press = click == 1 ? down : event(at: point, touching: true) else { return true }
+            send(press, then: 0.06)
+            // The finger never stays down: without an event to lift it there is none to press it.
+            if let up = event(at: point, touching: false) { send(up, then: click < clicks ? 0.06 : 0.3) }
+        }
+        return true
     }
 
     /// A hand event holding one finger at `point` (window coordinates of the screen).

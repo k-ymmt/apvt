@@ -129,7 +129,14 @@ verified with `assert`. What it hit, and what changed:
   two buttons in one row. All of those are pressed by `accessibilityActivate`. In the debug data
   only they are a `Button`; the automatic one is just its label.
 - `.onTapGesture` (debug data: `AddGestureModifier<_EndedGesture<TapGesture>, …>`, trait
-  `tapGesture`) is not reached by the touch, in a list or outside, and offers no activation.
+  `tapGesture`) is not reached by a UITouch handed to `sendEvent:`, in a list or outside, and
+  offers no activation. The same IOKit digitizer event put into `UIApplication _enqueueHIDEvent:`
+  reaches it, once `BKSHIDEventSetDigitizerInfo` (BackBoardServices) has addressed it to the
+  window's `_contextId`: UIKit then does the hit test and makes the touch. It worked for
+  `.onTapGesture` (count 2 too), `SpatialTapGesture` (its location is right), simultaneous and
+  high-priority ones; in lists, scroll views, buttons, a scaled sheet and landscape. Buttons and
+  UIKit controls took it too, but keep the way they are pressed. Modifier keys held on the
+  hardware keyboard do not show in it, so a tap with `--modifiers` stays a UITouch.
 - With `AccessibilityEnabled` and `ApplicationAccessibilityEnabled` (`com.apple.Accessibility`)
   both 0, SwiftUI offers no elements and nothing is pressed. `ApplicationAccessibilityEnabled` 1
   is enough, whatever the other one is; `apvt launch` sets it each time.

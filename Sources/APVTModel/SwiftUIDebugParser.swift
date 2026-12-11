@@ -381,7 +381,7 @@ public enum SwiftUIDebugParser {
     /// `.onTapGesture` or `.gesture(TapGesture()…)`, not the gestures a button is made of.
     static func isTapGesture(_ readable: String) -> Bool {
         guard splitGeneric(readable).base == "AddGestureModifier" else { return false }
-        return readable.contains("<TapGesture>") || readable.contains("<TapGesture,")
+        return ["TapGesture", "SpatialTapGesture"].contains { readable.contains("<\($0)>") || readable.contains("<\($0),") }
     }
 
     static func modifierName(_ readable: String) -> String? {

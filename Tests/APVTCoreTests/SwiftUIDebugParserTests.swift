@@ -59,6 +59,7 @@ struct SwiftUIDebugParserTests {
 
     @Test func aTapGestureIsToldFromAButtonsGestures() {
         #expect(SwiftUIDebugParser.isTapGesture("AddGestureModifier<_EndedGesture<TapGesture>, DefaultGestureCombiner>"))
+        #expect(SwiftUIDebugParser.isTapGesture("AddGestureModifier<_EndedGesture<SpatialTapGesture>, DefaultGestureCombiner>"))
         #expect(!SwiftUIDebugParser.isTapGesture("AddGestureModifier<_EndedGesture<_ChangedGesture<PhysicalButtonPressGesture>>, DefaultGestureCombiner>"))
         #expect(!SwiftUIDebugParser.isTapGesture("ButtonActionModifier<_EndedGesture<TapGesture>>"))
     }

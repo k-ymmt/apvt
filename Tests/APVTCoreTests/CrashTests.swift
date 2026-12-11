@@ -97,7 +97,8 @@ struct CrashTests {
         #expect(mac.entries.allSatisfy { !Session.pressedThroughAccessibility($0, in: mac) && Session.unreachedNote($0, in: mac, requested: nil, method: "click") == nil })
     }
 
-    /// Issue #3: in a list too, and a text with only .onTapGesture is said not to be reached.
+    /// Issue #3: in a list too. A view with only .onTapGesture gets a touch its gesture sees, and
+    /// a tap that could not be sent that way says so.
     @Test func controlsAndGesturesInAListCell() throws {
         func node(_ type: String, _ source: NodeSource, traits: [String] = [], _ children: [Node] = []) -> Node {
             var n = Node(source: source, type: type, role: .container, frame: Rect(x: 0, y: 0, width: 100, height: 40), children: children)
@@ -115,8 +116,26 @@ struct CrashTests {
         // An automatic-style button's row: pressed by the touch, nothing to warn of.
         #expect(!Session.pressedThroughAccessibility(try entry("Text"), in: s))
         #expect(Session.unreachedNote(try entry("Text"), in: s, requested: nil, method: "touch") == nil)
-        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: nil, method: "touch")?.contains("onTapGesture") == true)
+        #expect(Session.reachesTapGesture(try entry("Image"), in: s))
+        #expect(try !Session.reachesTapGesture(entry("Text"), in: s) && !Session.reachesTapGesture(entry("Button"), in: s))
+        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: "gesture", method: "HID touch event") == nil)
+        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: "gesture", method: "touch")?.contains("this iOS takes no") == true)
+        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: "touch", method: "touch")?.contains("a plain apvt tap") == true)
         #expect(Session.unreachedNote(try entry("Image"), in: s, requested: nil, method: "focus") == nil)
         #expect(Session.unreachedNote(try entry("Image"), in: s, requested: "fallback", method: "collection selection") != nil)
+        // The nearest one is meant: a gesture inside a button, a button inside a row with one.
+        func snapshot(_ node: Node) -> IndexedSnapshot {
+            IndexedSnapshot(Snapshot(platform: Snapshot.iOSSimulator, app: s.snapshot.app, screen: s.snapshot.screen, windows: [window0(node)]))
+        }
+        func window0(_ child: Node) -> Node { node("UIWindow", .uikit, [child]) }
+        var button = node("Button", .swiftui, [node("Label", .swiftui, traits: ["tapGesture"])])
+        button.role = .control
+        let inner = snapshot(button)
+        #expect(Session.reachesTapGesture(try #require(inner.entries.first { $0.node.type == "Label" }), in: inner))
+        button.children = [node("Label", .swiftui)]
+        let padded = snapshot(node(".padding", .swiftui, [node("Text", .swiftui, traits: ["tapGesture"])]))
+        #expect(Session.reachesTapGesture(try #require(padded.entries.first { $0.node.type == ".padding" }), in: padded))
+        let outer = snapshot(node("HStack", .swiftui, traits: ["tapGesture"], [button]))
+        #expect(!Session.reachesTapGesture(try #require(outer.entries.first { $0.node.type == "Label" }), in: outer))
     }
 }

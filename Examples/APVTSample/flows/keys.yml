@@ -17,3 +17,5 @@ steps:
   - assert 'text:event ⇧⌘ · gesture ⇧⌘'
   - tap '#keys-uikit-tap' --double
   - assert 'text:double 1'
+  - tap '#keys-double' --double           # SwiftUI's .onTapGesture(count: 2)
+  - assert 'text=double 1'

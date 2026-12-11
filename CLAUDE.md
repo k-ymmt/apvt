@@ -62,7 +62,8 @@ The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.ma
   the system's crash report is `Sources/APVTCore/Crash.swift`. Signal handlers write with
   `write(2)` only. Taps are `Agent/*/Tapper.swift`; on iOS a SwiftUI control is
   pressed through accessibility (decided on the host: `Session.pressedThroughAccessibility`; a
-  touch that SwiftUI will not see is said by `Session.unreachedNote`).
+  tap gesture gets a HID event, `HID.tap`, decided by `Session.reachesTapGesture`; a touch that
+  SwiftUI will not see is said by `Session.unreachedNote`).
 - Keys: names and codes (macOS key codes, HID usages, characters) are `APVTModel/Keys.swift`,
   tested on the host; delivery is `Agent/*/Keyboard.swift`. macOS posts key / flagsChanged
   events and answers `NSEvent.modifierFlags` while a modified click is handled; iOS drives
