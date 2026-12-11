@@ -351,6 +351,11 @@ struct OpenedMenuTests {
         #expect(Session.openedMenu(before: open, after: open) == nil)
         #expect(Session.openedMenu(before: open, after: closed) == nil)
         #expect(Session.openedMenu(before: closed, after: snapshot([window(2), window(1, "popover")])) == nil)
+        // Another menu in the place of an open one is new; a submenu that closed leaves none.
+        var other = window(1, "menu"); other.x = 200
+        #expect(Session.openedMenu(before: open, after: snapshot([window(2), other]))?.x == 200)
+        var sub = window(1, "menu"); sub.x = 90
+        #expect(Session.openedMenu(before: snapshot([window(3), window(2, "menu"), sub]), after: open) == nil)
         // A submenu opens in front of its menu.
         #expect(Session.openedMenu(before: open, after: snapshot([window(3), window(2, "menu"), window(1, "menu")]))?.index == 1)
     }

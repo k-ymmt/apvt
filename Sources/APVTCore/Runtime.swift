@@ -328,9 +328,13 @@ extension Session {
     /// macOS: the window of a menu that was not open before the tap.
     public static func openedMenu(before: Snapshot, after: Snapshot) -> WindowInfo? {
         func menus(_ s: Snapshot) -> [WindowInfo] { ([s.window].compactMap { $0 } + (s.otherWindows ?? [])).filter { $0.kind == "menu" } }
-        guard menus(after).count > menus(before).count else { return nil }
         // The front one: a submenu opens over its menu.
-        return menus(after).min { $0.index < $1.index }
+        guard let front = menus(after).min(by: { $0.index < $1.index }) else { return nil }
+        // Another menu in the place of an open one leaves their number as it was.
+        let wasOpen = menus(before).contains {
+            $0.x == front.x && $0.y == front.y && $0.width == front.width && $0.height == front.height
+        }
+        return menus(after).count > menus(before).count || !wasOpen ? front : nil
     }
 
     public static func menuItems(_ s: IndexedSnapshot) -> [IndexedSnapshot.Entry] {
