@@ -319,19 +319,19 @@ private enum HID {
               Private.responds(UIApplication.self, [enqueue]),
               let method = class_getInstanceMethod(type(of: window), contextID) else { return false }
         let context = unsafeBitCast(method_getImplementation(method), to: ContextID.self)(window, contextID)
-        guard context != 0, let down = event(at: point, touching: true) else { return false }
+        // All of them before the first is sent: a finger that went down must come up.
+        let events = (0..<clicks * 2).compactMap { event(at: point, touching: $0 % 2 == 0) }
+        guard context != 0, events.count == clicks * 2 else {
+            events.forEach { Unmanaged<AnyObject>.fromOpaque($0).release() }
+            return false
+        }
         func send(_ event: UnsafeMutableRawPointer, then seconds: Double) {
             unsafeBitCast(function, to: SetDigitizerInfo.self)(event, context, false, false, nil, 0, 0)
             Private.callPointer(UIApplication.shared, enqueue, event)
             Unmanaged<AnyObject>.fromOpaque(event).release()
             RunLoop.current.run(until: Date().addingTimeInterval(seconds))
         }
-        for click in 1...clicks {
-            guard let press = click == 1 ? down : event(at: point, touching: true) else { return true }
-            send(press, then: 0.06)
-            // The finger never stays down: without an event to lift it there is none to press it.
-            if let up = event(at: point, touching: false) { send(up, then: click < clicks ? 0.06 : 0.3) }
-        }
+        for (i, event) in events.enumerated() { send(event, then: i == events.count - 1 ? 0.3 : 0.06) }
         return true
     }
 

@@ -135,6 +135,18 @@ struct CrashTests {
         button.children = [node("Label", .swiftui)]
         let padded = snapshot(node(".padding", .swiftui, [node("Text", .swiftui, traits: ["tapGesture"])]))
         #expect(Session.reachesTapGesture(try #require(padded.entries.first { $0.node.type == ".padding" }), in: padded))
+        // Where the tap lands is the middle of what is on the screen, under what lets taps through.
+        var overlay = node("Image", .swiftui)
+        overlay.modifiers = ["allowsHitTesting"]
+        var wide = node("ZStack", .swiftui, [node("Text", .swiftui, traits: ["tapGesture"]), overlay])
+        wide.frame = Rect(x: -300, y: 0, width: 400, height: 40)
+        let cut = snapshot(wide)
+        #expect(Session.reachesTapGesture(try #require(cut.entries.first { $0.node.type == "ZStack" }), in: cut))
+        // A button with a double-tap gesture of its own: pressed for one tap, not for two.
+        var twice = button
+        twice.addTrait("tapGesture")
+        let both = snapshot(twice), twin = try #require(both.entries.first { $0.node.type == "Button" })
+        #expect(!Session.reachesTapGesture(twin, in: both) && Session.reachesTapGesture(twin, in: both, clicks: 2))
         let outer = snapshot(node("HStack", .swiftui, traits: ["tapGesture"], [button]))
         #expect(!Session.reachesTapGesture(try #require(outer.entries.first { $0.node.type == "Label" }), in: outer))
     }

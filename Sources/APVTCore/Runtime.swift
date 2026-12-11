@@ -329,18 +329,20 @@ extension Session {
     /// iOS: a SwiftUI tap gesture is what a tap on the node means: one on what it shows in its
     /// middle, on it or around it, with no control nearer. It only sees a touch that comes the
     /// way the hardware's do.
-    public static func reachesTapGesture(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot) -> Bool {
+    /// `clicks` > 1: a control's own gesture too, as its press answers one tap.
+    public static func reachesTapGesture(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot, clicks: Int = 1) -> Bool {
         guard s.snapshot.platform == Snapshot.iOSSimulator else { return false }
         // Down to what is at the middle: an identifier set after .padding and .onTapGesture is on
         // the padding's node, the gesture on the text's.
-        let frame = entry.visibleFrame ?? entry.frame
+        let frame = (entry.visibleFrame ?? entry.frame).intersection(s.snapshot.screen.bounds) ?? entry.frame
         let x = frame.x + frame.width / 2, y = frame.y + frame.height / 2
         var below: [IndexedSnapshot.Entry] = []
         while let child = (below.first ?? entry).childRefs.map({ s[$0] }).last(where: {
-            $0.node.source == .swiftui && !$0.hidden && $0.frame.minX <= x && x <= $0.frame.maxX && $0.frame.minY <= y && y <= $0.frame.maxY
+            $0.node.source == .swiftui && !$0.hidden && !$0.node.hasModifier("allowsHitTesting") && $0.frame.minX <= x && x <= $0.frame.maxX && $0.frame.minY <= y && y <= $0.frame.maxY
         }) { below.insert(child, at: 0) }
         for e in below + [entry] + entry.ancestors.reversed().map({ s[$0] }) {
-            if e.node.source != .swiftui || e.node.role == .control { return false }
+            if e.node.source != .swiftui { return false }
+            if e.node.role == .control { return clicks > 1 && e.node.has("tapGesture") }
             if e.node.has("tapGesture") { return true }
         }
         return false
@@ -424,7 +426,7 @@ extension Session {
             request.method = "fallback"
         } else if toggle != nil, s.snapshot.platform == Snapshot.iOSSimulator {
             request.method = "switch"
-        } else if style.modifiers.isEmpty, !style.right, Self.reachesTapGesture(entry, in: s) {
+        } else if style.modifiers.isEmpty, !style.right, Self.reachesTapGesture(entry, in: s, clicks: style.clicks) {
             request.method = "gesture"
         } else if style.isPlain, Self.pressedThroughAccessibility(entry, in: s) {
             request.method = "activate"
