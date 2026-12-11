@@ -152,3 +152,34 @@ struct FormScreen: View {
         .padding()
     }
 }
+
+/// Blocks of a document, each in a row beside its list marker, as a Markdown view draws them.
+/// Planted: the rule between the sections is a `Divider()` alone in its row, so it is a 10pt
+/// vertical hairline. The other dividers are as they should be.
+struct DividerScreen: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Release notes").font(.headline)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("•")
+                    Text("Search finds archived projects.")
+                }
+                HStack { Divider() }
+                Text("Known issues").font(.headline)
+                VStack { Divider() }
+                HStack {
+                    Text("Open")
+                    Divider()
+                    Text("3 issues")
+                }
+                // A vertical line somebody wanted.
+                Text("The export may take a minute for large projects.")
+                    .padding(.leading, 8)
+                    .overlay(alignment: .leading) { HStack { Divider() } }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+    }
+}

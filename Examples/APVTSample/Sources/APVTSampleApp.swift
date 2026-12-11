@@ -14,7 +14,7 @@ struct APVTSampleApp: App {
 }
 
 enum Screen: String, CaseIterable, Identifiable {
-    case profile, pricing, badge, header, form, uikit, settings, feed, network, trouble, perf, keys, shake
+    case profile, pricing, badge, header, form, divider, uikit, settings, feed, network, trouble, perf, keys, shake
 
     var id: String { rawValue }
 
@@ -25,6 +25,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .badge: "Badge and clipped text"
         case .header: "Header under the status bar"
         case .form: "Form"
+        case .divider: "Dividers in rows"
         case .uikit: "UIKit Auto Layout"
         case .settings: "Settings (clean)"
         case .feed: "Feed (clean)"
@@ -43,6 +44,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .badge: BadgeScreen()
         case .header: HeaderScreen()
         case .form: FormScreen()
+        case .divider: DividerScreen()
         case .uikit: UIKitScreen().ignoresSafeArea(edges: .bottom)
         case .settings: SettingsScreen()
         case .feed: FeedScreen()

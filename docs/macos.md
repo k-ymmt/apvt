@@ -201,6 +201,8 @@ focused is an error that says to click the field first.
   answers it with the held keys (its getter replaced on the first modifier click) until an
   application-defined event posted after the click comes through, and posts flagsChanged
   events around the click.
+- A SwiftUI `Menu` opens an `NSPopupMenuWindow` on a click, as window 1; `disabled` and
+  `checked` come from the rows' `menuItem`.
 - Two down/up pairs with clickCount 1 and 2, 0.1 s apart, count as a double click
   (`onTapGesture(count: 2)`). A right mouse down/up opens a SwiftUI `.contextMenu`: an
   `NSPopupMenuWindow` that becomes window 1, its rows `NSContextMenuItemView` (the title

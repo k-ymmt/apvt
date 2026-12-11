@@ -26,6 +26,7 @@ struct AnalyzerTests {
         ],
         "header": [(.unsafeArea, "@21 Text #header-title \"Today\"")],
         "form": [(.smallTarget, "@22 Button #help")],
+        "divider": [(.loneDivider, "@23 DividerShape")],
         "uikit": [
             (.offscreen, "@20 UILabel #uikit-title"),
             (.truncated, "@21 UILabel #uikit-subtitle"),
@@ -58,6 +59,7 @@ struct AnalyzerTests {
         ],
         "header": [(.truncated, "@11 Text #header-title")],
         "form": [(.squeezed, "@14 Text #hint")],
+        "divider": [(.loneDivider, "@15 DividerShape")],
         "appkit": [
             (.offscreen, "@12 NSTextField #appkit-title"),
             (.truncated, "@14 NSTextField #appkit-subtitle"),
@@ -69,7 +71,7 @@ struct AnalyzerTests {
         "feed": [],
     ]
 
-    @Test(arguments: ["profile", "pricing", "badge", "header", "form", "appkit", "settings", "feed"])
+    @Test(arguments: ["profile", "pricing", "badge", "header", "form", "divider", "appkit", "settings", "feed"])
     func findsWhatTheMacScreenPlants(screen: String) throws {
         let issues = try Fixture.macIssues(screen)
         let expected = Self.macExpected[screen]!
@@ -107,7 +109,7 @@ struct AnalyzerTests {
         #expect(Analyzer(for: snapshot).analyze(indexed).isEmpty)
     }
 
-    @Test(arguments: ["profile", "pricing", "badge", "header", "form", "uikit", "settings", "feed"])
+    @Test(arguments: ["profile", "pricing", "badge", "header", "form", "divider", "uikit", "settings", "feed"])
     func findsWhatTheScreenPlants(screen: String) throws {
         let issues = try Fixture.issues(screen)
         let expected = Self.expected[screen]!

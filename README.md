@@ -185,7 +185,8 @@ before the touch and up after it, so `UIEvent.modifierFlags` and
 `--double` taps twice (iOS: UIKit's double-tap recognizers see it; SwiftUI's
 `onTapGesture(count: 2)` outside a list does not see synthesized touches). `--right`
 right-clicks (macOS): a context menu opens as window 1, whose items `apvt tap text:Rename
---window 1` picks, and `apvt key esc` closes. Modifiers, `--double` and `--right` always
+--window 1` picks, and `apvt key esc` closes. A tap that opens a
+menu (macOS) says so, with the window's number and the items. Modifiers, `--double` and `--right` always
 synthesize the touch or click (never accessibility).
 
 A toggle, a switch (UISwitch, NSSwitch, a checkbox) or a row holding one switch is tapped on the
@@ -429,7 +430,9 @@ Every command takes `--json`, `--device <name|udid>`, `--app <bundle-id>`, `--pl
 `--wait <seconds>` (wait for an app launched some other way); `inspect` and `tree` take `--save file.json`, and any command can
 read it back with `--snapshot file.json`. Without `--app`, apvt picks the one app whose agent
 answers — in a simulator only the foreground app does, iOS suspends the others. `inspect` exits 1 when it finds
-an error (`--fail-on warning|never` to change). Errors say what happened, why, and the command
+an error (`--fail-on warning|never` to change). What is meant to be there, such as a title that
+may end in "…", is left out with `--ignore 'truncated:#title'` (a rule and a selector, repeatable;
+also for `verify`), and a note says so. Errors say what happened, why, and the command
 that fixes it.
 
 ### What `inspect` checks
@@ -444,6 +447,7 @@ that fixes it.
 | `overlap` | texts / controls drawn on top of each other; an error when a text crosses a control's edge, a warning when it sits wholly inside one (a badge may be meant) |
 | `unsafe-area` | text / controls under the status bar, Dynamic Island or home indicator (iOS) |
 | `small-target` | controls smaller than 24x24pt (off on macOS unless `--rule small-target`) |
+| `lone-divider` | a SwiftUI `Divider()` alone in an `HStack`: a 10pt vertical hairline where a horizontal rule was meant |
 | `ambiguous-layout` | UIKit / AppKit views whose Auto Layout frame is ambiguous |
 | `broken-constraint` | `Unable to simultaneously satisfy constraints`, with the conflicting set |
 

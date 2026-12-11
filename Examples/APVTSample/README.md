@@ -10,6 +10,7 @@ directly with `-screen <name>`: `xcrun simctl launch booted dev.apvt.sample -scr
 | badge | a badge moved onto the title with `.offset`; a description in `.frame(height: 20)` | `overlap`, `truncated` |
 | header | a header title under the status bar (`.ignoresSafeArea` on the content) | `unsafe-area` |
 | form | a 14x14 help button (also low-contrast text, which apvt does not check) | `small-target` |
+| divider | a `Divider()` alone in an `HStack`, meant as a horizontal rule (beside correct ones: between two texts, in a `VStack`, stretched in an overlay) | `lone-divider` |
 | uikit | fixed 420pt label, single-line label in 160pt, label outside a clipping card, overlapping buttons, conflicting widths | `offscreen`, `truncated`, `clipped`, `overlap`, `broken-constraint` |
 | settings | — (a Form) | nothing |
 | feed | — (vertical and horizontal ScrollViews; on iOS 26 and later, one-character texts with `.lineHeight(.multiple(factor: 1.6))` and selectable cells of a Grid) | nothing |

@@ -19,6 +19,7 @@ public enum Rule: String, Codable, Sendable, CaseIterable {
     case overlap
     case unsafeArea = "unsafe-area"
     case smallTarget = "small-target"
+    case loneDivider = "lone-divider"
     case ambiguousLayout = "ambiguous-layout"
     case brokenConstraint = "broken-constraint"
 
@@ -32,6 +33,7 @@ public enum Rule: String, Codable, Sendable, CaseIterable {
         case .overlap: "two texts or controls are drawn on top of each other (an error when text crosses a control's edge)"
         case .unsafeArea: "text or a control sits under the status bar / Dynamic Island / home indicator"
         case .smallTarget: "a control is smaller than 24x24pt (WCAG 2.5.8), hard to tap"
+        case .loneDivider: "a Divider stands upright because it is alone in an HStack: a 10pt hairline that separates nothing"
         case .ambiguousLayout: "Auto Layout cannot decide the view's frame (UIKit hasAmbiguousLayout)"
         case .brokenConstraint: "UIKit broke a constraint because the constraints conflict"
         }
@@ -58,7 +60,7 @@ public enum Rule: String, Codable, Sendable, CaseIterable {
         case .smallTarget: return "not checked on macOS unless asked for (--rule small-target): a control smaller than 24x24pt"
         case .ambiguousLayout: return "Auto Layout cannot decide the view's frame (AppKit hasAmbiguousLayout)"
         case .brokenConstraint: return "AppKit broke a constraint because the constraints conflict"
-        case .truncated, .squeezed, .overlap: return summary
+        case .truncated, .squeezed, .overlap, .loneDivider: return summary
         }
     }
 
@@ -80,7 +82,7 @@ public enum Rule: String, Codable, Sendable, CaseIterable {
             return "Two views share space. SwiftUI: an .offset() or ZStack moved one onto another — position it with .overlay(alignment:) on the right view, or use padding/alignment instead of offset. AppKit: constrain one below/beside the other instead of to the same anchors."
         case .smallTarget:
             return "Make the clickable area larger: SwiftUI — .frame(minWidth:minHeight:) and .contentShape(Rectangle()); AppKit — a larger frame or controlSize."
-        case .unsafeArea, .ambiguousLayout, .brokenConstraint:
+        case .unsafeArea, .loneDivider, .ambiguousLayout, .brokenConstraint:
             return hint
         }
     }
@@ -104,6 +106,8 @@ public enum Rule: String, Codable, Sendable, CaseIterable {
             "Keep text and controls inside the safe area: SwiftUI — apply .ignoresSafeArea() only to the background (e.g. .background(Color.x.ignoresSafeArea())), not the content; UIKit — constrain to view.safeAreaLayoutGuide."
         case .smallTarget:
             "Make the tappable area at least 44x44pt (HIG; 24pt is the WCAG minimum): SwiftUI — .frame(minWidth: 44, minHeight: 44) and .contentShape(Rectangle()); UIKit — larger bounds or override point(inside:with:)."
+        case .loneDivider:
+            "A SwiftUI Divider follows its stack: in an HStack it is vertical. For a horizontal rule wrap it in a VStack (VStack { Divider() }) or move it out of the HStack."
         case .ambiguousLayout:
             "Add the missing constraints so x, y, width and height are each determined (e.g. a width or trailing constraint, or a height for a view without intrinsic size)."
         case .brokenConstraint:

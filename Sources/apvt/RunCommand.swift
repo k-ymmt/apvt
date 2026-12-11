@@ -150,6 +150,7 @@ struct Tap: ParsableCommand {
             } else if report.switchNode != nil || report.switchBefore != nil {
                 print("note: the tap aimed at switch \(report.switchNode ?? report.node), but the agent could not read whether it is on · apvt screenshot shows it")
             }
+            if let menu = report.menu { print(menu) }
             if let note = report.note { print("note: \(note)") }
             if report.covered, let hit = report.hit {
                 print("warning: the tap landed on \(hit), which covers the node there: it got the tap · apvt inspect shows the overlap")

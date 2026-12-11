@@ -619,6 +619,8 @@ struct Inspect: ParsableCommand {
     @OptionGroup var target: TargetOptions
     @Option(name: .customLong("rule"), help: ArgumentHelp("Only these rules (repeatable or comma-separated).", valueName: "name"))
     var rules: [String] = []
+    @Option(name: .customLong("ignore"), help: ArgumentHelp("Leave out a rule's issues on the nodes a selector matches, such as a title meant to end in \"…\": 'truncated:#title' (repeatable).", valueName: "rule:selector"))
+    var ignore: [String] = []
     @Option(help: "Show at most this many issues (0 = all).")
     var limit: Int = 40
     @Option(help: ArgumentHelp("Exit 1 when an issue of this severity (or worse) is found: error, warning, never.", valueName: "severity"))
@@ -638,13 +640,19 @@ struct Inspect: ParsableCommand {
             var analyzer = Analyzer()
             analyzer.rules = try parseRules(rules, platform: s.snapshot.platform)
             analyzer.minimumTarget = minTarget
-            let issues = try source.annotate(analyzer.analyze(s), in: s)
+            let ignore = try ignore.map(IgnoredIssue.init)
+            let (kept, dropped) = IgnoredIssue.split(analyzer.analyze(s), by: ignore, in: s)
+            let issues = try source.annotate(kept, in: s)
             if let save { try Session.save(s.snapshot, to: save) }
             if let annotate {
                 guard let connection else { throw APVTError(.usage, "--annotate needs a running app, not --snapshot") }
                 try writeAnnotated(connection, window: windowOf(s, target), s, issues, path: annotate, outline: .issues)
             }
-            let report = InspectReport(s, issues: issues)
+            var report = InspectReport(s, issues: issues)
+            if !ignore.isEmpty {
+                report.ignored = dropped
+                report.notes += IgnoredIssue.notes(ignore, dropped: dropped, in: s)
+            }
             if output.json {
                 printJSON(report)
             } else {
@@ -702,6 +710,8 @@ struct Verify: ParsableCommand {
     var baseline: String
     @Option(name: .customLong("rule"), help: ArgumentHelp("Only these rules (repeatable or comma-separated).", valueName: "name"))
     var rules: [String] = []
+    @Option(name: .customLong("ignore"), help: ArgumentHelp("Leave out a rule's issues on the nodes a selector matches, such as a title meant to end in \"…\": 'truncated:#title' (repeatable).", valueName: "rule:selector"))
+    var ignore: [String] = []
     @Option(help: "Show at most this many lines per group (0 = all).")
     var limit: Int = 40
     @Option(help: ArgumentHelp("Exit 1 when an issue of this severity (or worse) is left: error, warning, never.", valueName: "severity"))
@@ -713,19 +723,28 @@ struct Verify: ParsableCommand {
 
     func run() throws {
         try apvt.run(json: output.json) {
+            // Before --save, which may be writing over the baseline.
+            let ignore = try ignore.map(IgnoredIssue.init)
+            if let numbered = ignore.first(where: { $0.selector.isRef }) {
+                throw APVTError(.usage, "--ignore '\(numbered)' names a node by number", why: "@N numbers change between snapshots, so it could be another node in the baseline",
+                                fix: ["--ignore '\(numbered.rule.rawValue):#<identifier>'   # or text:<part of its text>"])
+            }
             let (before, _) = try Session.snapshot(Target(device: nil, app: nil, snapshotFile: baseline))
             let (after, _) = try Session.snapshot(target.target)
             if let save { try Session.save(after.snapshot, to: save) }
             var analyzer = Analyzer(for: after.snapshot)
             if !rules.isEmpty { analyzer.rules = try parseRules(rules, platform: after.snapshot.platform) }
-            let oldIssues = analyzer.analyze(before)
-            let newIssues = try source.annotate(analyzer.analyze(after), in: after)
-            let report = VerifyReport(before: before, beforeIssues: oldIssues, after: after, afterIssues: newIssues)
+            let oldIssues = IgnoredIssue.split(analyzer.analyze(before), by: ignore, in: before).kept
+            let (kept, dropped) = IgnoredIssue.split(analyzer.analyze(after), by: ignore, in: after)
+            let newIssues = try source.annotate(kept, in: after)
+            var report = VerifyReport(before: before, beforeIssues: oldIssues, after: after, afterIssues: newIssues)
+            if !ignore.isEmpty { report.notes = IgnoredIssue.notes(ignore, dropped: dropped, in: after) }
             if output.json {
                 printJSON(report)
             } else {
                 print(InspectReport.header(after.snapshot))
                 print(report.text(limit: limit == 0 ? nil : limit))
+                for note in report.notes ?? [] { print("note: \(note)") }
             }
             return try exitStatus(failOn: failOn, newIssues)
         }
