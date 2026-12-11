@@ -11,6 +11,7 @@ to make, plus screens that are right, each in a fixed 420x520pt window. Open one
 | badge | a badge moved onto the title with `.offset`; a description in `.frame(height: 16)` + `.clipped()` | `overlap`, `truncated` |
 | header | a one-line title next to `.fixedSize()` buttons | `truncated` |
 | form | a hint sharing a row with two `.fixedSize()` buttons, left narrower than its longest word (also low-contrast, which apvt does not check) | `squeezed` |
+| divider | a `Divider()` alone in an `HStack`, meant as a horizontal rule (beside correct ones: between two texts, in a `VStack`, stretched in an overlay) | `lone-divider` |
 | appkit | fixed 440pt label, single-line label in 160pt, label outside a clipping card, overlapping buttons, conflicting widths | `offscreen`, `truncated`, `clipped`, `overlap`, `broken-constraint` |
 | settings | — (a grouped Form) | nothing |
 | feed | — (vertical and horizontal ScrollViews; on macOS 26 and later, one-character texts with `.lineHeight(.multiple(factor: 1.6))` and selectable cells of a Grid) | nothing |

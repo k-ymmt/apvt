@@ -27,7 +27,7 @@ xcrun simctl install booted <dir>/Build/Products/Debug-iphonesimulator/APVTSampl
 apvt setup && xcrun simctl launch booted dev.apvt.sample -screen profile && apvt inspect
 ```
 
-Screens: profile, pricing, badge, header, form, uikit (planted defects), settings, feed (clean:
+Screens: profile, pricing, badge, header, form, divider, uikit (planted defects), settings, feed (clean:
 must report nothing), network (clean once loaded; serve `Examples/api` with
 `python3 -m http.server 18765` and try `apvt net` / `apvt logs` on it), trouble (hangs and
 crashes on purpose: `apvt tap '#crash-swift'` then `apvt crash`), perf (`apvt perf` must report
@@ -45,7 +45,7 @@ xcodebuild -project APVTMacSample.xcodeproj -scheme APVTMacSample -derivedDataPa
 apvt launch <dir>/Build/Products/Debug/APVTMacSample.app -- -screen profile && apvt inspect
 ```
 
-Screens: profile, pricing, badge, header, form, appkit (planted defects), settings, feed, network (clean),
+Screens: profile, pricing, badge, header, form, divider, appkit (planted defects), settings, feed, network (clean),
 trouble, perf, keys (`flows/keys.yml` must pass). `apvt run` in the sample's folder builds and launches it in one step.
 The fixtures are `mac-sample-<screen>.json`, the exact results `AnalyzerTests.macExpected`.
 `SwiftUIDebugParser` and the analyzer are shared: after changing either, check both samples.

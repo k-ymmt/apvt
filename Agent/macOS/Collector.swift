@@ -137,6 +137,7 @@ struct Collector {
             node.label = item.title
             node.addTrait("interactive")
             if !item.isEnabled { node.addTrait("disabled") }
+            if item.state == .on { node.addTrait("checked") }
         }
 
         var children: [Node] = []

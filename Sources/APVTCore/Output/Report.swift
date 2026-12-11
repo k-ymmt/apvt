@@ -18,6 +18,8 @@ public struct InspectReport: Codable, Sendable {
     public var otherWindows: [WindowInfo]?
     public var summary: Summary
     public var issues: [Issue]
+    /// Issues `--ignore` left out (they are not in `issues` or `summary`); nil: none was asked for.
+    public var ignored: [Issue]?
     public var notes: [String]
     public var hints: [String: String]
     /// Each issue node's ancestors, for folding offscreen elements under their container.
@@ -26,7 +28,7 @@ public struct InspectReport: Codable, Sendable {
     private let foldThreshold = 4
 
     private enum CodingKeys: String, CodingKey {
-        case platform, app, device, screen, window, otherWindows, summary, issues, notes, hints
+        case platform, app, device, screen, window, otherWindows, summary, issues, ignored, notes, hints
     }
 
     public init(_ s: IndexedSnapshot, issues: [Issue]) {

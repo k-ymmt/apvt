@@ -275,6 +275,8 @@ extension Session {
         public var switchAfter: Bool?
         /// The modifier keys held (`⌘⇧`); nil: none.
         public var modifiers: String?
+        /// macOS: the menu the tap opened, its items, and how to choose one.
+        public var menu: String?
         /// What the tap may not have reached, said once.
         public var note: String?
     }
@@ -323,6 +325,37 @@ extension Session {
         return !control.ancestors.contains { s[$0].node.type.contains("Cell") }
     }
 
+    /// macOS: the window of a menu that was not open before the tap.
+    public static func openedMenu(before: Snapshot, after: Snapshot) -> WindowInfo? {
+        func menus(_ s: Snapshot) -> [WindowInfo] { ([s.window].compactMap { $0 } + (s.otherWindows ?? [])).filter { $0.kind == "menu" } }
+        guard menus(after).count > menus(before).count else { return nil }
+        // The front one: a submenu opens over its menu.
+        return menus(after).min { $0.index < $1.index }
+    }
+
+    public static func menuItems(_ s: IndexedSnapshot) -> [IndexedSnapshot.Entry] {
+        s.entries.filter { $0.node.type.hasSuffix("MenuItemView") && $0.node.label != nil && !$0.hidden }
+    }
+
+    /// `text=…` for exactly this text, quoted where the selector's own grammar needs it.
+    static func textSelector(_ text: String) -> String {
+        text.contains(",") ? "text=\"\(text)\"" : "text=\(text)"
+    }
+
+    static func shellQuoted(_ s: String) -> String {
+        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    public static func menuText(_ menu: WindowInfo, items: [IndexedSnapshot.Entry]) -> String {
+        let names = items.prefix(12).map { e in
+            let marks = [e.node.has("checked") ? "checked" : nil, e.node.has("disabled") ? "disabled" : nil].compactMap { $0 }
+            return Describe.quoted(e.node.label ?? "") + (marks.isEmpty ? "" : " (\(marks.joined(separator: ", ")))")
+        }
+        let list = names.isEmpty ? "" : ": " + names.joined(separator: ", ") + (items.count > 12 ? ", …" : "")
+        let example = items.first { !$0.node.has("disabled") }?.node.label ?? "<item>"
+        return "a menu opened as window \(menu.index)\(list) · apvt tap \(shellQuoted(textSelector(example))) --window \(menu.index) · apvt key esc closes it"
+    }
+
     /// Whether the view hit carries an identifier other than the node's (`… #other …`).
     public static func covered(identifier: String?, hit: String?) -> Bool {
         guard let identifier, let hit, let range = hit.range(of: " #") else { return false }
@@ -354,6 +387,11 @@ extension Session {
         } else if matches.count == 1 {
             entry = matches[0]
         } else if matches.isEmpty {
+            // An open menu is a window of its own: its items are not in the one looked at.
+            if let menu = s.snapshot.otherWindows?.first(where: { $0.kind == "menu" }) {
+                throw APVTError(.usage, "no node matches \(selector)", why: "a menu is open as window \(menu.index), and apvt looked in window \(s.snapshot.window?.index ?? 0)",
+                                fix: ["apvt tap '\(selector)' --window \(menu.index)   # an item of the menu", "apvt tree --window \(menu.index)", "apvt key esc   # closes it"])
+            }
             throw APVTError(.usage, "no node matches \(selector)", fix: ["apvt query \(selector.isRef ? "type:Button" : "text:<part of its text>")   # find it", "apvt tree"])
         } else {
             // Many matches: when one is a control (or inside one), that is the one meant.
@@ -417,13 +455,21 @@ extension Session {
         }
         Thread.sleep(forTimeInterval: 0.1)
         var settledAfter: Double?
+        var after: Snapshot?
         if connection.platform.ping(connection.agent, timeout: 3) {
-            if let settled = try? settled(connection, window: target.window, timeout: 5), settled.settled { settledAfter = settled.seconds }
+            if let settled = try? settled(connection, window: target.window, timeout: 5) {
+                if settled.settled { settledAfter = settled.seconds }
+                after = settled.snapshot.snapshot
+            }
         } else {
             throw Session.stoppedAnswering(connection.agent, after: "the tap on \(Describe.node(entry))",
                                            why: "the app most likely crashed or froze in the code the tap ran")
         }
         var report = TapReport(node: Describe.node(entry), x: x, y: y, method: response.method ?? "?", hit: response.hit, settledAfter: settledAfter)
+        if let menu = after.flatMap({ Self.openedMenu(before: s.snapshot, after: $0) }) {
+            let items = (try? connection.snapshot(window: String(menu.index))).map { Self.menuItems(IndexedSnapshot($0)) } ?? []
+            report.menu = Self.menuText(menu, items: items)
+        }
         report.covered = toggle == nil && Self.covered(identifier: entry.node.identifier, hit: response.hit)
         if !style.modifiers.isEmpty { report.modifiers = style.modifiers.map(\.symbol).joined() }
         if style.clicks > 1, s.snapshot.platform == Snapshot.iOSSimulator, entry.node.source == .swiftui,

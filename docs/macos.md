@@ -204,7 +204,8 @@ focused is an error that says to click the field first.
 - Two down/up pairs with clickCount 1 and 2, 0.1 s apart, count as a double click
   (`onTapGesture(count: 2)`). A right mouse down/up opens a SwiftUI `.contextMenu`: an
   `NSPopupMenuWindow` that becomes window 1, its rows `NSContextMenuItemView` (the title
-  comes from their `menuItem`); a click on a row or `down`, `return` picks an item.
+  comes from their `menuItem`, as do `disabled` and `checked`); a click on a row or `down`,
+  `return` picks an item. A SwiftUI `Menu` opens the same window on a click.
 - A window of an app in the background is made key (`makeKey`, the app is not activated) so
   keys reach it.
 

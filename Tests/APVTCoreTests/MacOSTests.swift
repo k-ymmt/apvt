@@ -332,3 +332,42 @@ struct MacSwiftUIDebugParserTests {
         #expect(cell.node.text?.fontSize == 15 && cell.node.text?.lineHeight == 24 && cell.node.text?.fontGuessed != true)
     }
 }
+
+/// A menu is a window of its own (issue #8): the tap that opened it says which, and its items.
+@Suite("Menus a tap opens")
+struct OpenedMenuTests {
+    func snapshot(_ windows: [WindowInfo], _ nodes: [Node] = []) -> Snapshot {
+        Snapshot(platform: Snapshot.macOS, app: AppInfo(bundleId: "x", name: "X", pid: 1, osVersion: "27.0"),
+                 screen: ScreenInfo(width: 100, height: 100, scale: 2, safeArea: .zero), window: windows.first, otherWindows: Array(windows.dropFirst()), windows: nodes)
+    }
+
+    func window(_ index: Int, _ kind: String? = nil) -> WindowInfo {
+        WindowInfo(index: index, title: "", width: 100, height: 100, key: kind == nil, kind: kind, x: 0, y: 0)
+    }
+
+    @Test func onlyAMenuThatWasNotOpenIsNew() {
+        let closed = snapshot([window(1)]), open = snapshot([window(2), window(1, "menu")])
+        #expect(Session.openedMenu(before: closed, after: open)?.index == 1)
+        #expect(Session.openedMenu(before: open, after: open) == nil)
+        #expect(Session.openedMenu(before: open, after: closed) == nil)
+        #expect(Session.openedMenu(before: closed, after: snapshot([window(2), window(1, "popover")])) == nil)
+        // A submenu opens in front of its menu.
+        #expect(Session.openedMenu(before: open, after: snapshot([window(3), window(2, "menu"), window(1, "menu")]))?.index == 1)
+    }
+
+    @Test func theItemsAreNamedAndAnEnabledOneIsTheExample() throws {
+        func item(_ title: String, _ traits: String...) -> Node {
+            var node = Node(source: .appkit, type: "NSContextMenuItemView", role: .container, frame: Rect(x: 0, y: 0, width: 90, height: 24))
+            node.label = title
+            traits.forEach { node.addTrait($0) }
+            return node
+        }
+        let s = IndexedSnapshot(snapshot([window(1, "menu")], [item("Cut", "disabled"), item("Wrap Lines", "checked"), item("Sign out")]))
+        #expect(Session.menuText(window(1, "menu"), items: Session.menuItems(s))
+            == "a menu opened as window 1: \"Cut\" (disabled), \"Wrap Lines\" (checked), \"Sign out\" · apvt tap 'text=Wrap Lines' --window 1 · apvt key esc closes it")
+        // The command can be run as printed.
+        let hard = IndexedSnapshot(snapshot([window(1, "menu")], [item("Don't Save, then Close")]))
+        #expect(Session.menuText(window(1, "menu"), items: Session.menuItems(hard)).contains(#"apvt tap 'text="Don'\''t Save, then Close"' --window 1"#))
+        #expect(try NodeSelector(#"text="Don't Save, then Close""#).select(in: hard).count == 1)
+    }
+}

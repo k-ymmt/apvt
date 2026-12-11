@@ -30,6 +30,8 @@ public struct VerifyReport: Codable, Sendable {
     public var moved: [Move]
     public var errors: Int
     public var warnings: Int
+    /// What `--ignore` left out of the screen's issues now; nil: none was asked for.
+    public var notes: [String]?
 
     public init(before: IndexedSnapshot, beforeIssues: [Issue], after: IndexedSnapshot, afterIssues: [Issue]) {
         let oldKeys = NodeKeys(before), newKeys = NodeKeys(after)

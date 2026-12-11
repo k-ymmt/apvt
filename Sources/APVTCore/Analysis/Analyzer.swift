@@ -33,6 +33,7 @@ public struct Analyzer: Sendable {
         if rules.contains(.overlap) { issues += overlap(s, content) }
         if rules.contains(.unsafeArea) { issues += unsafeArea(content, screen) }
         if rules.contains(.smallTarget) { issues += smallTargets(content, skip: squeezedRefs, pointer: s.snapshot.platform == Snapshot.macOS) }
+        if rules.contains(.loneDivider) { issues += loneDividers(s) }
         if rules.contains(.ambiguousLayout) {
             for e in s.entries where e.node.has("ambiguousLayout") && e.isAppContent {
                 issues.append(Issue(rule: .ambiguousLayout, severity: .warning, ref: e.ref,
@@ -320,6 +321,26 @@ public struct Analyzer: Sendable {
             guard w >= 1, h >= 1, min(w, h) < minimumTarget else { continue }
             issues.append(Issue(rule: .smallTarget, severity: .warning, ref: e.ref,
                                 message: "\(Describe.node(e)) \(Describe.frame(e.frame)) is \(Describe.number(w))x\(Describe.number(h))pt; \(pointer ? "clickable" : "tappable") areas should be at least \(Describe.number(minimumTarget))x\(Describe.number(minimumTarget))pt\(pointer ? "" : " (44x44 recommended)")",
+                                frame: e.frame))
+        }
+        return issues
+    }
+
+    /// A Divider in an HStack is upright. Between two columns it is as tall as they are; with
+    /// nothing beside it, it gets the 10pt SwiftUI gives a Divider it has no length for. (One
+    /// that is stretched may be a vertical line somebody wanted: HStack { Divider() } is how.)
+    private func loneDividers(_ s: IndexedSnapshot) -> [Issue] {
+        let stacks: Set<String> = ["HStack", "LazyHStack", "VStack", "LazyVStack", "ZStack", "Grid", "GridRow", "LazyVGrid", "LazyHGrid"]
+        var issues: [Issue] = []
+        for e in s.entries where e.node.type == "DividerShape" && e.isAppContent && e.frame.width <= 1.5 && e.frame.height > e.frame.width && e.frame.height <= 10.5 {
+            guard let stack = e.ancestors.last(where: { stacks.contains(s[$0].node.type) }), s[stack].node.type.hasSuffix("HStack") else { continue }
+            // Anything else in the stack that takes room: text, an image, a native view, …
+            let besides = s.descendants(of: stack).contains {
+                $0.childRefs.isEmpty && $0.node.type != "DividerShape" && $0.node.role != .spacer && !$0.hidden && !$0.frame.isEmpty
+            }
+            if besides { continue }
+            issues.append(Issue(rule: .loneDivider, severity: .warning, ref: e.ref, related: [stack],
+                                message: "\(Describe.node(e)) \(Describe.frame(e.frame)) is a vertical line \(Describe.number(e.frame.height))pt tall, alone in \(Describe.node(s[stack])): it separates nothing",
                                 frame: e.frame))
         }
         return issues
