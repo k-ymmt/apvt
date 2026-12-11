@@ -8,6 +8,7 @@ import UIKit
 @MainActor
 enum Typer {
     static func insert(_ request: AgentRequest) -> AgentTypeResponse {
+        FocusKeeper.restore()
         guard let responder = firstResponder() else {
             return AgentTypeResponse(ok: false, error: "nothing has keyboard focus: tap the text field first, then type")
         }

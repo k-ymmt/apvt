@@ -133,6 +133,11 @@ verified with `assert`. What it hit, and what changed:
 - With `AccessibilityEnabled` and `ApplicationAccessibilityEnabled` (`com.apple.Accessibility`)
   both 0, SwiftUI offers no elements and nothing is pressed. `ApplicationAccessibilityEnabled` 1
   is enough, whatever the other one is; `apvt launch` sets it each time.
+- The first keyboard of an app on a newly made simulator: a field given the focus has it, then
+  `UIKeyboardWillShow` 0.6 s later, the main thread is blocked for about 6 s, and
+  `-[_UIRemoteKeyboards queue_failedConnection:]` resigns the first responder (5 of 6 launches).
+  Focus given again stays. The agent does so only for that loss, which it knows by the caller on
+  the stack when editing ends (`Agent/iOS/FocusKeeper.swift`).
 
 ## Keys and modifier taps (iOS 27.2, iPad Pro 11-inch simulator)
 

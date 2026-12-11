@@ -46,7 +46,10 @@ enum Tapper {
                 for _ in 0..<3 {
                     if !field.isFirstResponder { _ = field.becomeFirstResponder() }
                     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-                    if field.isFirstResponder { return AgentTapResponse(ok: true, method: "focus", hit: target) }
+                    if field.isFirstResponder {
+                        FocusKeeper.keep(field)
+                        return AgentTapResponse(ok: true, method: "focus", hit: target)
+                    }
                 }
             }
             if request.method != "fallback", let touch = Touch(window: window, point: point, view: hit) {
