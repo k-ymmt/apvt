@@ -31,7 +31,7 @@ enum Tapper {
             if request.method == "switch", let result = flipSwitch(at: point, screenPoint: screenPoint, in: window, hit: hit) {
                 return result
             }
-            // A SwiftUI control outside a list takes taps through gesture containers a synthesized
+            // A SwiftUI control takes taps through gesture containers a synthesized
             // touch does not reach: it is pressed through accessibility, as VoiceOver would.
             if request.method == "activate", let element = accessibilityElement(at: screenPoint, in: window), element.accessibilityActivate() {
                 return AgentTapResponse(ok: true, method: "accessibility activation", hit: target)
@@ -152,7 +152,7 @@ enum Tapper {
 
     /// The deepest accessibility element whose frame holds the point (screen coordinates):
     /// SwiftUI's elements are not views, they hang off the hosting view.
-    static func accessibilityElement(at point: CGPoint, in window: UIWindow) -> NSObject? {
+    static func accessibilityElement(at point: CGPoint, in root: UIView) -> NSObject? {
         var best: (NSObject, CGFloat)?
         func visit(_ object: NSObject, depth: Int) {
             guard depth < 40 else { return }
@@ -178,7 +178,7 @@ enum Tapper {
             }
             for child in children { visit(child, depth: depth + 1) }
         }
-        visit(window, depth: 0)
+        visit(root, depth: 0)
         return best?.0
     }
 
@@ -195,6 +195,11 @@ enum Tapper {
             }
             return "sendActions"
         }
+        let screen = CGPoint(x: point.x + window.frame.minX, y: point.y + window.frame.minY)
+        // A SwiftUI button in a list row: selecting the row does not press one with its own style.
+        if let row = ancestor(hit, UICollectionViewCell.self) ?? ancestor(hit, UITableViewCell.self),
+           let element = accessibilityElement(at: screen, in: row), !(element is UIView), element.accessibilityTraits.contains(.button),
+           element.accessibilityActivate() { return "accessibility activation" }
         if let cell = ancestor(hit, UITableViewCell.self), let table = ancestor(cell, UITableView.self), let path = table.indexPath(for: cell) {
             table.selectRow(at: path, animated: false, scrollPosition: .none)
             table.delegate?.tableView?(table, didSelectRowAt: path)
@@ -206,7 +211,6 @@ enum Tapper {
             collection.delegate?.collectionView?(collection, didSelectItemAt: path)
             return "collection selection"
         }
-        let screen = CGPoint(x: point.x + window.frame.minX, y: point.y + window.frame.minY)
         if let element = accessibilityElement(at: screen, in: window), element.accessibilityActivate() { return "accessibility activation" }
         var v: UIView? = hit
         while let current = v {

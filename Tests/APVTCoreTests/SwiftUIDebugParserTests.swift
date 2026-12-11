@@ -57,6 +57,31 @@ struct SwiftUIDebugParserTests {
         #expect(SwiftUIDebugParser.modifierName("AccessibilityAttachmentModifier") == nil)
     }
 
+    @Test func aTapGestureIsToldFromAButtonsGestures() {
+        #expect(SwiftUIDebugParser.isTapGesture("AddGestureModifier<_EndedGesture<TapGesture>, DefaultGestureCombiner>"))
+        #expect(!SwiftUIDebugParser.isTapGesture("AddGestureModifier<_EndedGesture<_ChangedGesture<PhysicalButtonPressGesture>>, DefaultGestureCombiner>"))
+        #expect(!SwiftUIDebugParser.isTapGesture("ButtonActionModifier<_EndedGesture<TapGesture>>"))
+    }
+
+    /// The gesture marks the framed node below it, whether it has a frame itself (and is folded) or not.
+    @Test func aTapGestureMarksTheViewItIsOn() {
+        func raw(_ type: String, _ frame: [Double]?, _ children: [[String: Any]] = []) -> [String: Any] {
+            var properties: [[String: Any]] = [["id": 0, "attribute": ["readableType": type]]]
+            if let frame {
+                properties.append(["id": 3, "attribute": ["value": [frame[0], frame[1]]]])
+                properties.append(["id": 4, "attribute": ["value": [frame[2], frame[3]]]])
+            }
+            return ["properties": properties, "children": children]
+        }
+        let gesture = "AddGestureModifier<_EndedGesture<TapGesture>, DefaultGestureCombiner>"
+        let on: [Double] = [0, 0, 50, 20], beside: [Double] = [0, 20, 50, 20]
+        for frame in [nil, on] {
+            let stack = raw("VStack<X>", [0, 0, 50, 40], [raw(gesture, frame, [raw("_ShapeView<Circle, Color>", on)]), raw("_ShapeView<Capsule, Color>", beside)])
+            let flat = all(SwiftUIDebugParser.parse(nodes: [stack], localize: nil))
+            #expect(flat.filter { $0.has("tapGesture") }.map(\.type) == ["Circle"])
+        }
+    }
+
     @Test func splitsGenericTypes() {
         let (base, args) = SwiftUIDebugParser.splitGeneric("_ShapeView<Circle, Color>")
         #expect(base == "_ShapeView")

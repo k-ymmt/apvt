@@ -122,6 +122,18 @@ verified with `assert`. What it hit, and what changed:
 - SwiftUI's List cells are private UIKit classes (`…ListCollectionViewCell`); being private hides
   their UIKit insides, not the SwiftUI content of their hosting views.
 
+## Taps on SwiftUI controls (iOS 27.2, iPhone 17 simulator)
+
+- In a `List`, a synthesized touch selects the cell, which presses a button of the automatic
+  style and opens a NavigationLink, but not a `.plain`, `.borderless` or `.bordered` button, nor
+  two buttons in one row. All of those are pressed by `accessibilityActivate`. In the debug data
+  only they are a `Button`; the automatic one is just its label.
+- `.onTapGesture` (debug data: `AddGestureModifier<_EndedGesture<TapGesture>, …>`, trait
+  `tapGesture`) is not reached by the touch, in a list or outside, and offers no activation.
+- With `AccessibilityEnabled` and `ApplicationAccessibilityEnabled` (`com.apple.Accessibility`)
+  both 0, SwiftUI offers no elements and nothing is pressed. `ApplicationAccessibilityEnabled` 1
+  is enough, whatever the other one is; `apvt launch` sets it each time.
+
 ## Keys and modifier taps (iOS 27.2, iPad Pro 11-inch simulator)
 
 - `UIApplication _enqueueHIDEvent:` and `handleKeyHIDEvent:` with an IOKit keyboard event did

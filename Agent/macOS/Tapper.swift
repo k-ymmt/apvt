@@ -41,6 +41,10 @@ enum Tapper {
         let right = request.button == "right"
         let clicks = max(1, min(request.clicks ?? 1, 3))
         let (down, up): (NSEvent.EventType, NSEvent.EventType) = right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
+        // The click of a person in a window that is not key first makes it so; views that do
+        // not ask for that first click (a text view, SwiftUI's gestures) never see it. A click
+        // of apvt's does not activate the app, so it is always given to the view.
+        if !NSApp.isActive || !window.isKeyWindow, let hit { FirstMouse.accept(for: hit) }
         var events: [NSEvent] = []
         let time = ProcessInfo.processInfo.systemUptime
         for click in 1...clicks {
@@ -48,7 +52,7 @@ enum Tapper {
             let start = time + Double(click - 1) * 0.1
             for (type, offset) in [(down, 0.0), (up, 0.05)] {
                 guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags, timestamp: start + offset,
-                                                     windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                     windowNumber: window.windowNumber, context: nil, eventNumber: FirstMouse.eventNumber,
                                                      clickCount: click, pressure: type == down ? 1 : 0) else {
                     return AgentTapResponse(ok: false, error: "could not make a mouse event")
                 }
@@ -116,5 +120,31 @@ enum Tapper {
         if !id.isEmpty { s += " #\(id)" }
         if let label = view.accessibilityLabel(), !label.isEmpty { s += " \"\(label)\"" }
         return s
+    }
+}
+
+/// Lets apvt's clicks through to views of a window that is not key, or an app not active: `acceptsFirstMouse(for:)` of
+/// the view's class answers yes to them, and what it always did to a person's clicks.
+@MainActor
+private enum FirstMouse {
+    /// What apvt's mouse events are told from others by, for 5 s after a tap: AppKit keeps only
+    /// 16 bits of it, so a person's click may come to the same number one day.
+    nonisolated static let eventNumber = 0x4156
+    nonisolated(unsafe) private static var deadline: TimeInterval = 0
+    private static var classes = Set<ObjectIdentifier>()
+
+    static func accept(for view: NSView) {
+        deadline = ProcessInfo.processInfo.systemUptime + 5
+        guard let cls = object_getClass(view), classes.insert(ObjectIdentifier(cls)).inserted else { return }
+        let selector = #selector(NSView.acceptsFirstMouse(for:))
+        guard let method = class_getInstanceMethod(cls, selector) else { return }
+        typealias Function = @convention(c) (AnyObject, Selector, NSEvent?) -> Bool
+        let original = unsafeBitCast(method_getImplementation(method), to: Function.self)
+        let replacement: @convention(block) (AnyObject, NSEvent?) -> Bool = { view, event in
+            if let event, event.eventNumber == eventNumber, ProcessInfo.processInfo.systemUptime < deadline { return true }
+            return original(view, selector, event)
+        }
+        // On this class alone, also when it inherits the method.
+        class_replaceMethod(cls, selector, imp_implementationWithBlock(replacement), method_getTypeEncoding(method))
     }
 }

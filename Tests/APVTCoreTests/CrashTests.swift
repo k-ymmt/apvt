@@ -87,10 +87,36 @@ struct CrashTests {
         let buttons = profile.entries.filter { $0.node.type == "Button" && $0.node.source == .swiftui }
         #expect(!buttons.isEmpty)
         for button in buttons {
-            let inCell = button.ancestors.contains { profile[$0].node.type.contains("Cell") }
-            #expect(Session.pressedThroughAccessibility(button, in: profile) == !inCell)
+            #expect(Session.pressedThroughAccessibility(button, in: profile))
+            #expect(Session.unreachedNote(button, in: profile, requested: "activate", method: "accessibility activation") == nil)
+            #expect(Session.unreachedNote(button, in: profile, requested: "activate", method: "touch")?.contains("not pressed") == true)
+            // --modifiers asks for a touch: accessibility was not tried.
+            #expect(Session.unreachedNote(button, in: profile, requested: "touch", method: "touch") == nil)
         }
         let mac = try Fixture.macSnapshot("profile")
-        #expect(mac.entries.allSatisfy { !Session.pressedThroughAccessibility($0, in: mac) })
+        #expect(mac.entries.allSatisfy { !Session.pressedThroughAccessibility($0, in: mac) && Session.unreachedNote($0, in: mac, requested: nil, method: "click") == nil })
+    }
+
+    /// Issue #3: in a list too, and a text with only .onTapGesture is said not to be reached.
+    @Test func controlsAndGesturesInAListCell() throws {
+        func node(_ type: String, _ source: NodeSource, traits: [String] = [], _ children: [Node] = []) -> Node {
+            var n = Node(source: source, type: type, role: .container, frame: Rect(x: 0, y: 0, width: 100, height: 40), children: children)
+            traits.forEach { n.addTrait($0) }
+            return n
+        }
+        func cell(_ content: Node) -> Node { node("ListCollectionViewCell", .uikit, [node("CellHostingView", .uikit, [content])]) }
+        let window = node("UIWindow", .uikit, [
+            cell(node("Button", .swiftui)), cell(node("Text", .swiftui)), cell(node("HStack", .swiftui, traits: ["tapGesture"], [node("Image", .swiftui)])),
+        ])
+        let s = IndexedSnapshot(Snapshot(platform: Snapshot.iOSSimulator, app: AppInfo(bundleId: "x", name: "X", pid: 1, osVersion: "27.0"),
+                                         screen: ScreenInfo(width: 100, height: 200, scale: 2, safeArea: .zero), windows: [window]))
+        func entry(_ type: String) throws -> IndexedSnapshot.Entry { try #require(s.entries.first { $0.node.type == type }) }
+        #expect(Session.pressedThroughAccessibility(try entry("Button"), in: s))
+        // An automatic-style button's row: pressed by the touch, nothing to warn of.
+        #expect(!Session.pressedThroughAccessibility(try entry("Text"), in: s))
+        #expect(Session.unreachedNote(try entry("Text"), in: s, requested: nil, method: "touch") == nil)
+        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: nil, method: "touch")?.contains("onTapGesture") == true)
+        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: nil, method: "focus") == nil)
+        #expect(Session.unreachedNote(try entry("Image"), in: s, requested: "fallback", method: "collection selection") != nil)
     }
 }

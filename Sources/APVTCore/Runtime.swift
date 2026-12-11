@@ -277,6 +277,8 @@ extension Session {
         public var modifiers: String?
         /// What the tap may not have reached, said once.
         public var note: String?
+        /// Why the tap most likely did nothing.
+        public var warning: String?
     }
 
     /// How a tap is made beyond one plain press: modifier keys held, two clicks, the right button.
@@ -313,14 +315,30 @@ extension Session {
         return found.count == 1 ? found[0] : nil
     }
 
-    /// iOS: a SwiftUI button, toggle or link outside a list cell takes taps through gesture
-    /// containers that a synthesized touch does not reach; it is pressed as VoiceOver presses it.
+    /// iOS: the SwiftUI button, toggle or link a tap on the node means. It takes taps through
+    /// gesture containers that a synthesized touch does not reach, and is pressed as VoiceOver
+    /// presses it, in a list too. (A list row that is one button with the automatic style has
+    /// no such node: selecting the cell, which a touch does, presses it.)
     public static func pressedThroughAccessibility(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot) -> Bool {
         guard s.snapshot.platform == Snapshot.iOSSimulator else { return false }
         let controls: Set<String> = ["Button", "Toggle", "Link", "NavigationLink", "Menu", "Stepper", "Picker"]
         let chain = [entry.ref] + entry.ancestors.reversed()
-        guard let control = chain.lazy.map({ s[$0] }).prefix(8).first(where: { $0.node.source == .swiftui && controls.contains($0.node.type) }) else { return false }
-        return !control.ancestors.contains { s[$0].node.type.contains("Cell") }
+        return chain.lazy.map { s[$0] }.prefix(8).contains { $0.node.source == .swiftui && controls.contains($0.node.type) }
+    }
+
+    /// iOS: what to say when the node got a synthesized touch (or its row was selected) although SwiftUI takes its taps
+    /// through gestures such a touch does not reach; nil: nothing to say.
+    public static func unreachedNote(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot, requested: String?, method: String?) -> String? {
+        guard s.snapshot.platform == Snapshot.iOSSimulator, let method, method.hasSuffix("touch") || method.hasSuffix("selection") else { return nil }
+        if method == "touch", requested == "activate" {
+            return "the app offers no accessibility element to press here, so the control got a synthesized touch, which SwiftUI's buttons do not see: it was most likely not pressed · apvt launch <app> turns accessibility on in the simulator and restarts the app"
+        }
+        // The gesture may be on a container around the node (a row with .onTapGesture).
+        let chain = [entry.ref] + entry.ancestors.reversed().prefix { s[$0].node.source == .swiftui }
+        if chain.contains(where: { s[$0].node.has("tapGesture") }) {
+            return "the node's .onTapGesture does not see a synthesized touch or a row selection on iOS: it most likely did not run · make it a Button (better for VoiceOver too), or tap it in the simulator"
+        }
+        return nil
     }
 
     /// Whether the view hit carries an identifier other than the node's (`… #other …`).
@@ -430,6 +448,7 @@ extension Session {
            !entry.ancestors.contains(where: { s[$0].node.type.contains("Cell") }) {
             report.note = "SwiftUI's onTapGesture(count: 2) outside a list does not see synthesized touches (UIKit gesture recognizers do); check that it counted"
         }
+        if toggle == nil, let warning = Self.unreachedNote(entry, in: s, requested: request.method, method: response.method) { report.warning = warning }
         if toggle != nil || response.switchOn != nil {
             report.switchNode = toggle.map { Describe.node($0) }
             report.switchBefore = response.switchOn

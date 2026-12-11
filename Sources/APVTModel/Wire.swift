@@ -159,7 +159,7 @@ public struct AgentScreenshotResponse: Codable, Sendable {
 public struct AgentTapResponse: Codable, Sendable {
     public var ok: Bool
     public var error: String?
-    /// `touch` (a synthesized touch), `click` (macOS: mouse events), or a fallback:
+    /// `touch` (a synthesized touch; also when an `activate` found nothing to press), `click` (macOS: mouse events), or a fallback:
     /// `sendActions`, `table selection`, `collection selection`, `accessibilityActivate`,
     /// `accessibilityPerformPress`.
     public var method: String?

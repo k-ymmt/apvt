@@ -143,8 +143,10 @@ public enum SwiftUIDebugParser {
         // `.opacity(…)` below 1 met on the frameless chain: it dims the framed nodes below that
         // point of the chain, or this node's own content when the chain ends without one.
         var ownOpacity: Double?
+        // `.onTapGesture` met on the frameless chain: likewise the framed nodes' below it.
+        var ownTapGesture = false
         // Walk the frameless chain under this node: its modifiers, then the next framed nodes.
-        func descend(_ list: [[String: Any]], opacity: Double?) {
+        func descend(_ list: [[String: Any]], opacity: Double?, tapGesture: Bool) {
             for child in list {
                 if pair(attribute(child, 3)) != nil, let childSize = pair(attribute(child, 4)) {
                     if contentSpace != nil, contentSize == nil { contentSize = childSize }
@@ -152,6 +154,7 @@ public enum SwiftUIDebugParser {
                     if let opacity {
                         for i in converted.indices { converted[i].alpha = min(converted[i].alpha ?? 1, opacity) }
                     }
+                    if tapGesture { for i in converted.indices { converted[i].addTrait("tapGesture") } }
                     kids += converted
                 } else {
                     if splitGeneric(attribute(child, 0)?["readableType"] as? String ?? "").base == "SystemScrollView", contentSpace == nil {
@@ -169,6 +172,8 @@ public enum SwiftUIDebugParser {
                         opacity = min(opacity ?? 1, o)
                         ownOpacity = min(ownOpacity ?? 1, o)
                     }
+                    var tapGesture = tapGesture
+                    if isTapGesture(name) { (tapGesture, ownTapGesture) = (true, true) }
                     if let m = modifierName(name) {
                         // Keep the arguments that explain a size: frame(width: 150), padding(…), offset(…).
                         if ["frame", "padding", "offset"].contains(m), let v = attribute(child, 1), let summary = scalarSummary(v) {
@@ -192,11 +197,11 @@ public enum SwiftUIDebugParser {
                     if base == "StyledTextContentView", resolved == nil, let v = attribute(child, 1) {
                         resolved = ResolvedText(v)
                     }
-                    descend(children(child), opacity: opacity)
+                    descend(children(child), opacity: opacity, tapGesture: tapGesture)
                 }
             }
         }
-        descend(children(raw), opacity: nil)
+        descend(children(raw), opacity: nil, tapGesture: false)
 
         var node = makeNode(readable: readable, value: value, frame: frame, font: font, localize: state.localize)
         node.space = space
@@ -238,6 +243,7 @@ public enum SwiftUIDebugParser {
         if modifiers.contains("clipped") { node.addTrait("clips") }
         if modifiers.contains("hidden") { node.addTrait("hidden") }
         if let ownOpacity, kids.isEmpty { node.alpha = ownOpacity }
+        if isTapGesture(readable) || (ownTapGesture && kids.isEmpty) { node.addTrait("tapGesture") }
         if kids.isEmpty, node.has("wrapper"), node.role != .control, let looseShape {
             node.type = looseShape
             node.role = .shape
@@ -266,6 +272,7 @@ public enum SwiftUIDebugParser {
                 if merged.contains("clipped") { only.addTrait("clips") }
                 if merged.contains("hidden") { only.addTrait("hidden") }
             }
+            if node.has("tapGesture") { only.addTrait("tapGesture") }
             return [only]
         }
         if node.has("wrapper"), node.role != .control {
@@ -371,6 +378,12 @@ public enum SwiftUIDebugParser {
     }
 
     /// The modifiers a reader of SwiftUI code would recognise, by the name they write.
+    /// `.onTapGesture` or `.gesture(TapGesture()…)`, not the gestures a button is made of.
+    static func isTapGesture(_ readable: String) -> Bool {
+        guard splitGeneric(readable).base == "AddGestureModifier" else { return false }
+        return readable.contains("<TapGesture>") || readable.contains("<TapGesture,")
+    }
+
     static func modifierName(_ readable: String) -> String? {
         let (base, args) = splitGeneric(readable)
         switch base {
