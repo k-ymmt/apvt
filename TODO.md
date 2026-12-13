@@ -35,3 +35,13 @@
 - Fixture: `mac-sample-form.json` numbers `#hint` @14, the app today (macOS 27.0.1, with the
   released 0.8.1 too) @15. `AnalyzerTests.macExpected` still passes on the recording;
   re-record it (`Tests/APVTCoreTests/Support.swift`) and update the expected numbers.
+- Parser: a Text laid out with TextKit 2 (`.lineHeight(…)`, a selectable one) still reads a
+  relative date as formatting it now gives, not as drawn (issue #15 is fixed only for texts
+  whose attributed string is in the debug data, `ResolvedText.drawnString`).
+  `Agent/Shared/TextStorage.swift` reads the storage's string but hands the parser only its
+  font and paragraph style; passing the string too (and setting `TextInfo.drawn`) would cover
+  it. Left out of the #15 fix for lack of a live check on that path.
+- iOS: `Text(date, style: .relative)` (SwiftUI redraws it every second) has no drawn string in
+  its `StyledTextContentView` and takes accessibility's string, read a moment after the frame:
+  a snapshot can report `truncated` for it now and then ("2分 3秒" in a frame laid out for
+  "2分 2秒"). Seen while checking issue #15; not reproducible on demand.

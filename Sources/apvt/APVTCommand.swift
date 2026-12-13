@@ -773,7 +773,8 @@ struct Tree: ParsableCommand {
         discussion: """
         Lines read `@N Type #identifier "text" (x,y wxh) [SwiftUI modifiers] {traits} !issues`. \
         Private framework views are omitted (their children are kept), system chrome (navigation \
-        bar, keyboard; a Mac window's title bar) is folded, and same-frame chains print as `A > B`. --all shows everything.
+        bar, keyboard; a Mac window's title bar) and what a hidden view holds are folded, and same-frame chains \
+        print as `A > B`. --all shows everything.
         """
     )
 

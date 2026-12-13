@@ -400,6 +400,22 @@ extension Session {
         return "a menu opened as window \(menu.index)\(list) · apvt tap \(shellQuoted(textSelector(example))) --window \(menu.index) · apvt key esc closes it"
     }
 
+    /// A text SwiftUI did not lay out (0x0) inside a control a UIKit / AppKit view draws (a
+    /// segmented Picker's options): the native view that draws that text inside the control,
+    /// outermost first. nil when the node has a size, or nothing draws its text there.
+    public static func drawnBy(_ entry: IndexedSnapshot.Entry, in s: IndexedSnapshot) -> IndexedSnapshot.Entry? {
+        guard entry.frame.width < 1 || entry.frame.height < 1, !entry.hidden,
+              let text = entry.node.text?.string ?? entry.node.label, !text.isEmpty,
+              let control = entry.controlAncestor.map({ s[$0] }), control.frame.width >= 1, control.frame.height >= 1
+        else { return nil }
+        let area = control.frame
+        return s.entries.first { e in
+            e.node.source.isNative && !e.hidden && e.frame.width >= 1 && e.frame.height >= 1
+                && (e.node.label == text || e.node.text?.string == text)
+                && area.contains(Rect(x: e.frame.midX, y: e.frame.midY, width: 0, height: 0), tolerance: 1)
+        }
+    }
+
     /// Whether the view hit carries an identifier other than the node's (`… #other …`).
     public static func covered(identifier: String?, hit: String?) -> Bool {
         guard let identifier, let hit, let range = hit.range(of: " #") else { return false }
@@ -409,7 +425,8 @@ extension Session {
 
     /// Taps (clicks) the middle of the visible part of the one node `selector` matches
     /// (`apvt tap`), then waits for the screen to settle.
-    public static func tap(_ target: Target, selector: NodeSelector, index: Int?, fallback: Bool, style: TapStyle = TapStyle()) throws -> TapReport {
+    public static func tap(_ target: Target, selector: NodeSelector, index: Int?, fallback: Bool, style: TapStyle = TapStyle(),
+                           includeSystem: Bool = false) throws -> TapReport {
         let connection = try connect(target)
         let s = IndexedSnapshot(try connection.snapshot(window: target.window))
         if !style.isPlain {
@@ -421,8 +438,21 @@ extension Session {
                 throw APVTError(.usage, "--right is a right click: macOS only", why: "a touch screen has no right button; a long press is what shows a context menu there")
             }
         }
-        let matches = selector.select(in: s)
-        let entry: IndexedSnapshot.Entry
+        var matches = selector.select(in: s, includeSystem: includeSystem)
+        // A node hidden itself or through an ancestor (a List's cell kept for reuse after its row
+        // was removed), or scrolled away, is not one on screen: --index counts the ones that are,
+        // when any are.
+        let bounds = s.snapshot.screen.bounds
+        func onScreen(_ e: IndexedSnapshot.Entry) -> Bool {
+            let shown = Self.drawnBy(e, in: s) ?? e
+            guard !shown.hidden, let visible = shown.drawnFrame?.intersection(bounds) else { return false }
+            return visible.width >= 1 && visible.height >= 1
+        }
+        if matches.count > 1 {
+            let shown = matches.filter(onScreen)
+            if !shown.isEmpty, shown.count < matches.count { matches = shown }
+        }
+        var entry: IndexedSnapshot.Entry
         if let index {
             guard index >= 1, index <= matches.count else {
                 throw APVTError(.usage, "\(selector) matches \(matches.count) node\(matches.count == 1 ? "" : "s"); there is no number \(index)")
@@ -436,22 +466,37 @@ extension Session {
                 throw APVTError(.usage, "no node matches \(selector)", why: "a menu is open as window \(menu.index), and apvt looked in window \(s.snapshot.window?.index ?? 0)",
                                 fix: ["apvt tap '\(selector)' --window \(menu.index)   # an item of the menu", "apvt tree --window \(menu.index)", "apvt key esc   # closes it"])
             }
+            let system = selector.systemOnly(in: s)
+            if !includeSystem, let first = system.first {
+                throw APVTError(.usage, "no node of the app's matches \(selector)",
+                                why: "\(system.count == 1 ? "a node" : "\(system.count) nodes") in system chrome or private views match\(system.count == 1 ? "es" : ""): \(Describe.node(first)) \(Describe.frame(first.frame))",
+                                fix: ["apvt tap \(shellQuoted(selector.description)) --include-system", "apvt query \(shellQuoted(selector.description)) --include-system"])
+            }
             throw APVTError(.usage, "no node matches \(selector)", fix: ["apvt query \(selector.isRef ? "type:Button" : "text:<part of its text>")   # find it", "apvt tree"])
         } else {
             // Many matches: when one is a control (or inside one), that is the one meant.
             let controls = matches.filter { $0.node.role == .control }
             if controls.count == 1 {
                 entry = controls[0]
+            } else if matches[0].node.source.isNative, matches[0].system || matches[0].internal,
+                      matches.dropFirst().allSatisfy({ s.isAncestor(matches[0].ref, of: $0.ref) }) {
+                // A private native view and what it draws itself with (a bar button, its label,
+                // its image): one thing to tap.
+                entry = matches[0]
             } else {
                 throw APVTError(.usage, "\(selector) matches \(matches.count) nodes; say which",
                                 fix: matches.prefix(6).map { "apvt tap @\($0.ref)   # \(Describe.node($0)) \(Describe.frame($0.frame))" } + ["or --index <n>"])
             }
         }
-        let bounds = s.snapshot.screen.bounds
+        if let standIn = Self.drawnBy(entry, in: s) { entry = standIn }
         guard let visible = entry.drawnFrame.flatMap({ $0.intersection(bounds) }), visible.width >= 1, visible.height >= 1, !entry.hidden else {
             throw APVTError(.usage, "\(Describe.node(entry)) \(Describe.frame(entry.frame)) is not visible on the \(s.snapshot.surfaceName)",
-                            why: entry.hidden ? "it is hidden" : "it is outside the \(s.snapshot.surfaceName) or clipped or scrolled away",
-                            fix: ["scroll it into view first (a swipe in the simulator, or a smaller --index)", "apvt query @\(entry.ref)"])
+                            why: entry.hidden ? "it is hidden"
+                                : entry.frame.width < 1 || entry.frame.height < 1 ? "it has no size: SwiftUI did not lay it out, and another view draws it"
+                                : "it is outside the \(s.snapshot.surfaceName) or clipped or scrolled away",
+                            fix: entry.frame.width < 1 || entry.frame.height < 1
+                                ? ["apvt tree --all   # find the view that draws it, then apvt tap @<n>"]
+                                : ["scroll it into view first (a swipe in the simulator, or a smaller --index)", "apvt query @\(entry.ref)"])
         }
         // A switch is tapped on the switch itself; on iOS it is flipped by the agent (a
         // synthesized touch does not flip one).

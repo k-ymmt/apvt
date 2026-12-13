@@ -178,6 +178,13 @@ stays there. No Accessibility permission and no simulator
 window are needed. It then waits until the screen settles and says when another view took the
 tap (an overlap). `--fallback` uses public API only.
 
+Which node: a selector matches the app's own views. An `#identifier` the app set reaches into
+system chrome when nothing of the app's has it (a toolbar button: `apvt tap '#add'`), and
+`--include-system` matches system and private views for any selector. Nodes that are hidden
+(a List cell kept for reuse after its row went) are passed over when visible ones match, so
+`--index 1` is the first on screen. A text SwiftUI did not lay out (a segmented Picker's
+option, 0x0) is tapped on the native view that draws it (its `UISegment`).
+
 `--modifiers cmd,shift` (also `option`/`alt`, `ctrl`; `⌘⇧`) holds modifier keys during the
 tap: macOS mouse events carry the flags, flagsChanged events surround them and
 `NSEvent.modifierFlags` reports them while the app handles the click, so ⌘-click adds to an

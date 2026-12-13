@@ -98,8 +98,10 @@ enum IdentifierMatcher {
             guard let first = path.first else { return }
             if path.count == 1 {
                 if let id = element.identifier, list[first].identifier == nil { list[first].identifier = id }
-                // The debug data holds a Text's localization key; accessibility holds what is shown.
-                if list[first].type == "Text", let label = element.label, !label.isEmpty, element.frame != .zero {
+                // The debug data holds a Text's localization key; accessibility holds what is shown
+                // (unless the parser read the drawn string: accessibility formats a relative date
+                // again, the screen does not redraw it).
+                if list[first].type == "Text", list[first].text?.drawn != true, let label = element.label, !label.isEmpty, element.frame != .zero {
                     list[first].text?.string = label
                     return
                 }

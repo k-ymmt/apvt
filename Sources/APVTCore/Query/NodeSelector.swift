@@ -99,10 +99,25 @@ public struct NodeSelector: Sendable, CustomStringConvertible {
         }
     }
 
-    /// Matches in pre-order. System and private views only for `@N` or when asked.
+    /// Matches in pre-order. System and private views only for `@N` or when asked, or for an
+    /// `#identifier` nothing of the app's own has: an identifier the app set marks its node even
+    /// in system chrome (a toolbar button is a private UIKit view with the app's identifier).
     public func select(in s: IndexedSnapshot, includeSystem: Bool = false) -> [IndexedSnapshot.Entry] {
-        s.entries.filter { e in
+        let own = s.entries.filter { e in
             (includeSystem || isRef || (!e.system && !e.internal)) && matches(e)
         }
+        if own.isEmpty, !includeSystem, hasIdentifier {
+            return s.entries.filter(matches)
+        }
+        return own
+    }
+
+    /// Matches only in system chrome and private views: what `--include-system` would add.
+    public func systemOnly(in s: IndexedSnapshot) -> [IndexedSnapshot.Entry] {
+        s.entries.filter { ($0.system || $0.internal) && matches($0) }
+    }
+
+    var hasIdentifier: Bool {
+        terms.contains { if case .identifier = $0 { return true } else { return false } }
     }
 }

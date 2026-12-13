@@ -51,7 +51,7 @@ public enum SwiftUIDebugParser {
         state.localize = localize
         var nodes: [Node] = []
         for root in roots {
-            nodes += convert(root, font: nil, space: nil, state: &state)
+            nodes += convert(root, font: nil, space: nil, inButton: false, state: &state)
         }
         return nodes
     }
@@ -82,24 +82,38 @@ public enum SwiftUIDebugParser {
         (raw["children"] as? [[String: Any]] ?? []).reversed()
     }
 
+    /// `_ShapeView<Circle, Color>` → `_ShapeView`: `splitGeneric(type).base` without reading the
+    /// arguments. Type names run to thousands of characters on macOS 27 and every frameless node
+    /// asks for its base several times, so this stops at the first `<` (issue #22).
+    static func genericBase(_ type: String) -> String {
+        let utf8 = type.utf8
+        guard let open = utf8.firstIndex(of: UInt8(ascii: "<")), utf8.last == UInt8(ascii: ">") else { return type }
+        return String(type[..<open])
+    }
+
     /// `_ShapeView<Circle, Color>` → (`_ShapeView`, [`Circle`, `Color`]).
     static func splitGeneric(_ type: String) -> (base: String, arguments: [String]) {
-        guard let open = type.firstIndex(of: "<"), type.hasSuffix(">") else { return (type, []) }
+        let utf8 = type.utf8
+        guard let open = utf8.firstIndex(of: UInt8(ascii: "<")), utf8.last == UInt8(ascii: ">") else { return (type, []) }
         let base = String(type[..<open])
-        let inner = type[type.index(after: open)..<type.index(before: type.endIndex)]
+        // Scanned as UTF-8 bytes: the delimiters are ASCII, and a Character walk costs far more.
         var args: [String] = []
         var depth = 0
-        var current = ""
-        for ch in inner {
-            switch ch {
-            case "<", "(": depth += 1; current.append(ch)
-            case ">", ")": depth -= 1; current.append(ch)
-            case "," where depth == 0:
-                args.append(current.trimmingCharacters(in: .whitespaces)); current = ""
-            default: current.append(ch)
+        var start = utf8.index(after: open)
+        let end = utf8.index(before: utf8.endIndex)
+        var i = start
+        while i < end {
+            switch utf8[i] {
+            case UInt8(ascii: "<"), UInt8(ascii: "("): depth += 1
+            case UInt8(ascii: ">"), UInt8(ascii: ")"): depth -= 1
+            case UInt8(ascii: ",") where depth == 0:
+                args.append(String(type[start..<i]).trimmingCharacters(in: .whitespaces))
+                start = utf8.index(after: i)
+            default: break
             }
+            i = utf8.index(after: i)
         }
-        if !current.isEmpty { args.append(current.trimmingCharacters(in: .whitespaces)) }
+        if start < end { args.append(String(type[start..<end]).trimmingCharacters(in: .whitespaces)) }
         return (base, args)
     }
 
@@ -111,7 +125,8 @@ public enum SwiftUIDebugParser {
         var localize: ((String) -> String?)?
     }
 
-    private static func convert(_ raw: [String: Any], font: FontHint?, space: Int?, state: inout State) -> [Node] {
+    /// `inButton`: a button's action is on the chain above (its style's body is then its own).
+    private static func convert(_ raw: [String: Any], font: FontHint?, space: Int?, inButton: Bool, state: inout State) -> [Node] {
         let readable = attribute(raw, 0)?["readableType"] as? String ?? "?"
         let value = attribute(raw, 1)
         var font = font
@@ -120,7 +135,7 @@ public enum SwiftUIDebugParser {
         }
         guard let position = pair(attribute(raw, 3)), let size = pair(attribute(raw, 4)) else {
             var result: [Node] = []
-            for child in children(raw) { result += convert(child, font: font, space: space, state: &state) }
+            for child in children(raw) { result += convert(child, font: font, space: space, inButton: inButton, state: &state) }
             return result
         }
 
@@ -146,35 +161,39 @@ public enum SwiftUIDebugParser {
         // `.onTapGesture` met on the frameless chain: likewise the framed nodes' below it.
         var ownTapGesture = false
         // Walk the frameless chain under this node: its modifiers, then the next framed nodes.
-        func descend(_ list: [[String: Any]], opacity: Double?, tapGesture: Bool) {
+        func descend(_ list: [[String: Any]], opacity: Double?, tapGesture: Bool, button: Bool) {
             for child in list {
                 if pair(attribute(child, 3)) != nil, let childSize = pair(attribute(child, 4)) {
                     if contentSpace != nil, contentSize == nil { contentSize = childSize }
-                    var converted = convert(child, font: childFont, space: childSpace, state: &state)
+                    var converted = convert(child, font: childFont, space: childSpace,
+                                            inButton: inButton || button, state: &state)
                     if let opacity {
                         for i in converted.indices { converted[i].alpha = min(converted[i].alpha ?? 1, opacity) }
                     }
                     if tapGesture { for i in converted.indices { converted[i].addTrait("tapGesture") } }
                     kids += converted
                 } else {
-                    if splitGeneric(attribute(child, 0)?["readableType"] as? String ?? "").base == "SystemScrollView", contentSpace == nil {
+                    let name = attribute(child, 0)?["readableType"] as? String ?? ""
+                    let base = genericBase(name)
+                    if base == "SystemScrollView", contentSpace == nil {
                         contentSpace = state.nextSpace
                         state.nextSpace += 1
                         childSpace = contentSpace
                     }
-                    let name = attribute(child, 0)?["readableType"] as? String ?? ""
                     if name.hasPrefix("_EnvironmentKeyWritingModifier<Optional<Font>>"),
                        let v = attribute(child, 1), let f = FontHint(v) {
                         childFont = f
                     }
                     var opacity = opacity
-                    if splitGeneric(name).base == "_OpacityEffect", let v = attribute(child, 1), let o = scalar(named: "opacity", in: v), o < 1 {
+                    if base == "_OpacityEffect", let v = attribute(child, 1), let o = scalar(named: "opacity", in: v), o < 1 {
                         opacity = min(opacity ?? 1, o)
                         ownOpacity = min(ownOpacity ?? 1, o)
                     }
                     var tapGesture = tapGesture
-                    if isTapGesture(name) { (tapGesture, ownTapGesture) = (true, true) }
-                    if let m = modifierName(name) {
+                    if isTapGesture(name, base: base) { (tapGesture, ownTapGesture) = (true, true) }
+                    let modifier = modifierName(name, base: base)
+                    let button = button || modifier == "button"
+                    if let m = modifier {
                         // Keep the arguments that explain a size: frame(width: 150), padding(…), offset(…).
                         if ["frame", "padding", "offset"].contains(m), let v = attribute(child, 1), let summary = scalarSummary(v) {
                             modifierNames.append("\(m)(\(summary))")
@@ -182,7 +201,6 @@ public enum SwiftUIDebugParser {
                             modifierNames.append(m)
                         }
                     }
-                    let (base, args) = splitGeneric(name)
                     if base == "Text", looseText == nil, let v = attribute(child, 1) {
                         var info = TextInfo(string: textString(v, localize: state.localize))
                         let hint = FontHint(v) ?? childFont
@@ -191,17 +209,17 @@ public enum SwiftUIDebugParser {
                         info.bold = hint?.bold
                         if !info.string.isEmpty { looseText = info }
                     } else if base == "_ShapeView" || base == "StrokeShapeView", looseShape == nil {
-                        looseShape = shapeName(args.first)
+                        looseShape = shapeName(splitGeneric(name).arguments.first)
                     }
                     if chainControl == nil { chainControl = chainControls[base] }
                     if base == "StyledTextContentView", resolved == nil, let v = attribute(child, 1) {
                         resolved = ResolvedText(v)
                     }
-                    descend(children(child), opacity: opacity, tapGesture: tapGesture)
+                    descend(children(child), opacity: opacity, tapGesture: tapGesture, button: button)
                 }
             }
         }
-        descend(children(raw), opacity: nil, tapGesture: false)
+        descend(children(raw), opacity: nil, tapGesture: false, button: false)
 
         var node = makeNode(readable: readable, value: value, frame: frame, font: font, localize: state.localize)
         node.space = space
@@ -222,7 +240,10 @@ public enum SwiftUIDebugParser {
         let modifiers = modifierNames.filter { seen.insert($0).inserted }
         if !modifiers.isEmpty { node.modifiers = modifiers }
         node.children = kids
-        if modifiers.contains("button") {
+        // A button style's body with a frame of its own and no action on the chain above it
+        // (the actions of a ContentUnavailableView): the button itself, as SwiftUI does not
+        // record one (issue #21).
+        if modifiers.contains("button") || (!inButton && isButtonStyleBody(readable) && !kids.contains(where: { $0.role == .control })) {
             node.type = "Button"
             node.role = .control
             node.addTrait("interactive")
@@ -325,7 +346,7 @@ public enum SwiftUIDebugParser {
 
     private static func makeNode(readable: String, value: [String: Any]?, frame: Rect, font: FontHint?,
                                  localize: ((String) -> String?)?) -> Node {
-        let (base, args) = splitGeneric(readable)
+        let base = genericBase(readable)
         func node(_ type: String, _ role: Role, traits: [String]? = nil) -> Node {
             Node(source: .swiftui, type: type, detail: readable == type ? nil : readable, role: role, frame: frame, traits: traits)
         }
@@ -342,9 +363,9 @@ public enum SwiftUIDebugParser {
         case "Image", "_ImageView", "ImageLayout":
             return node("Image", .image)
         case "_ShapeView":
-            return node(shapeName(args.first), .shape)
+            return node(shapeName(splitGeneric(readable).arguments.first), .shape)
         case "StrokeShapeView", "_StrokedShape":
-            return node(shapeName(args.first) + ".stroke", .shape)
+            return node(shapeName(splitGeneric(readable).arguments.first) + ".stroke", .shape)
         case "Color", "_ColorView":
             return node("Color", .shape)
         case "Spacer":
@@ -373,19 +394,28 @@ public enum SwiftUIDebugParser {
 
     private static func shapeName(_ arg: String?) -> String {
         guard let arg else { return "Shape" }
-        let (base, _) = splitGeneric(arg)
+        let base = genericBase(arg)
         return base.split(separator: ".").last.map(String.init) ?? base
+    }
+
+    /// `VStack<ResolvedButtonStyleBody<BorderlessButtonStyleBase>>`: what a button style's body
+    /// lays out.
+    static func isButtonStyleBody(_ readable: String) -> Bool {
+        guard let open = readable.utf8.firstIndex(of: UInt8(ascii: "<")) else { return false }
+        return readable[readable.index(after: open)...].hasPrefix("ResolvedButtonStyleBody<")
     }
 
     /// The modifiers a reader of SwiftUI code would recognise, by the name they write.
     /// `.onTapGesture` or `.gesture(TapGesture()…)`, not the gestures a button is made of.
-    static func isTapGesture(_ readable: String) -> Bool {
-        guard splitGeneric(readable).base == "AddGestureModifier" else { return false }
+    static func isTapGesture(_ readable: String, base: String? = nil) -> Bool {
+        guard (base ?? genericBase(readable)) == "AddGestureModifier" else { return false }
         return ["TapGesture", "SpatialTapGesture"].contains { readable.contains("<\($0)>") || readable.contains("<\($0),") }
     }
 
-    static func modifierName(_ readable: String) -> String? {
-        let (base, args) = splitGeneric(readable)
+    static func modifierName(_ readable: String, base: String? = nil) -> String? {
+        let base = base ?? genericBase(readable)
+        // Only two cases read an argument: split the name for those alone.
+        var args: [String] { splitGeneric(readable).arguments }
         switch base {
         case "ButtonActionModifier": return "button"
         case "_ClipEffect": return "clipped"
@@ -407,8 +437,9 @@ public enum SwiftUIDebugParser {
         case "_PositionLayout": return "position"
         case "_AllowsHitTestingModifier": return "allowsHitTesting"
         case "_TraitWritingModifier":
-            if args.first?.contains("LayoutPriority") == true { return "layoutPriority" }
-            if args.first?.contains("ZIndex") == true { return "zIndex" }
+            let first = args.first
+            if first?.contains("LayoutPriority") == true { return "layoutPriority" }
+            if first?.contains("ZIndex") == true { return "zIndex" }
             return nil
         case "_EnvironmentKeyWritingModifier":
             if args.first == "Optional<Font>" { return "font" }
@@ -518,6 +549,12 @@ public enum SwiftUIDebugParser {
 /// no string in the debug data: the agent reads the text storage the data names, and puts the
 /// font's name and size and the paragraph style's description below it (`TextStorage`).
 struct ResolvedText {
+    /// The string as laid out and drawn. A Text that formats a date relative to now is formatted
+    /// again whenever its value is read, but redrawn only when SwiftUI updates it: what the
+    /// screen shows is this (issue #15).
+    var string: String?
+    /// UIKit: the text style its font was made from (`UICTFontTextStyleCallout` → `callout`).
+    var textStyle: String?
     var fontName: String?
     var fontSize: Double?
     var bold: Bool?
@@ -530,6 +567,7 @@ struct ResolvedText {
         var found = false
         var fontName: String?, fontSize: Double?, bold: Bool?, lineLimit: Int?, shrinks = false
         var described: String?
+        var textStyle: String?
         // What the agent read from the text storage of a text laid out with TextKit 2.
         var storedName: String?, storedSize: Double?, storedStyle: String?
         func walk(_ attr: [String: Any], depth: Int) {
@@ -538,6 +576,7 @@ struct ResolvedText {
                 (fontName, fontSize, bold) = font
                 described = string
                 found = true
+                if let style = Self.textStyle(in: string) { (textStyle, bold) = (style.style, style.bold) }
             } else if attr["readableType"] as? String == "NSTextContentStorage" {
                 for sub in attr["subattributes"] as? [[String: Any]] ?? [] {
                     if sub["name"] as? String == "fontName", let value = sub["value"] as? String, !value.isEmpty { storedName = value }
@@ -559,6 +598,8 @@ struct ResolvedText {
         }
         guard found else { return nil }
         (self.fontName, self.fontSize, self.bold, self.lineLimit, self.shrinks) = (fontName, fontSize, bold, lineLimit, shrinks)
+        if storedName == nil { self.textStyle = textStyle }
+        self.string = described.flatMap { Self.drawnString(in: $0) }
         if let storedStyle {
             self.lineHeight = Self.lineHeight(inParagraphStyle: storedStyle[...], fontSize: fontSize)
         } else {
@@ -634,8 +675,65 @@ struct ResolvedText {
         return (name.isEmpty ? nil : name, size, isHeavy(name))
     }
 
+    /// UIKit's description of a text-style font: `font-family: "UICTFontTextStyleCallout"`, or
+    /// `…EmphasizedCallout` for a bold one. The style is what SwiftUI resolved (a `.font(.callout)`
+    /// on a List row's content leaves no trace elsewhere in the debug data: issue #20).
+    static func textStyle(in description: String) -> (style: String, bold: Bool?)? {
+        guard let start = description.range(of: "\n    NSFont = \"") else { return nil }
+        let line = description[start.upperBound...].prefix(while: { $0 != "\n" })
+        guard let family = line.range(of: "UICTFontTextStyle") else { return nil }
+        var name = String(line[family.upperBound...].prefix(while: { $0.isLetter || $0.isNumber }))
+        var bold: Bool?
+        for prefix in ["Emphasized", "Italic", "Short", "Tall"] where name.hasPrefix(prefix) {
+            if prefix == "Emphasized" { bold = true }
+            name.removeFirst(prefix.count)
+        }
+        let styles = ["Title0": "largeTitle", "LargeTitle": "largeTitle", "Title1": "title", "Title2": "title2", "Title3": "title3",
+                      "Headline": "headline", "Body": "body", "Callout": "callout", "Subhead": "subheadline",
+                      "Subheadline": "subheadline", "Footnote": "footnote", "Caption1": "caption", "Caption2": "caption2"]
+        guard let style = styles[name] else { return nil }
+        return (style, bold)
+    }
+
+    /// The text of an attributed string's description: each run is its text, then its
+    /// attributes as `{\n    Key = value;\n}`. nil when the description is not in that form.
+    static func drawnString(in description: String) -> String? {
+        var result = ""
+        var rest = description[...]
+        var any = false
+        while !rest.isEmpty {
+            guard let open = rest.range(of: "{\n    ") else {
+                // Text after the last run's attributes: not this form.
+                return nil
+            }
+            // Attributes are `    Key = value;` lines; a brace in the text itself ("{\n    print(1)\n}") is text.
+            guard let close = rest[open.upperBound...].range(of: "\n}"),
+                  rest[open.lowerBound..<close.lowerBound].dropFirst(2).split(separator: "\n").allSatisfy(isAttributeLine) else {
+                result += rest[..<open.upperBound]
+                rest = rest[open.upperBound...]
+                continue
+            }
+            result += rest[..<open.lowerBound]
+            rest = rest[close.upperBound...]
+            any = true
+        }
+        return any && !result.isEmpty ? result : nil
+    }
+
+    /// `    NSFont = "…";`
+    private static func isAttributeLine(_ line: Substring) -> Bool {
+        guard line.hasPrefix("    "), line.hasSuffix(";"), let eq = line.range(of: " = ") else { return false }
+        let key = line[line.index(line.startIndex, offsetBy: 4)..<eq.lowerBound]
+        return !key.isEmpty && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }
+    }
+
     func apply(to info: inout TextInfo?) {
         guard info != nil else { return }
+        if let string, !string.contains("\u{FFFC}") {
+            info?.string = string
+            info?.drawn = true
+        }
+        if let textStyle { info?.textStyle = textStyle }
         if let fontName { info?.fontName = fontName }
         if let fontSize { info?.fontSize = fontSize }
         if let bold { info?.bold = bold }

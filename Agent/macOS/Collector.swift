@@ -96,7 +96,7 @@ struct Collector {
     private mutating func collect(_ view: NSView, system: Bool, chrome: Bool, depth: Int) -> Node {
         let className = NSStringFromClass(type(of: view))
         let swiftName = String(describing: type(of: view))
-        let shortName = SwiftUIDebugParser.splitGeneric(swiftName).base
+        let shortName = SwiftUIDebugParser.genericBase(swiftName)
         let hosting = isHostingView(view)
         let isChrome = chrome || Self.chromePrefixes.contains(where: className.hasPrefix)
         var system = system || isChrome
