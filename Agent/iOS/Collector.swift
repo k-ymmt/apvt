@@ -102,7 +102,7 @@ struct Collector {
     private mutating func collect(_ view: UIView, system: Bool, depth: Int) -> Node {
         let className = NSStringFromClass(type(of: view))
         let swiftName = String(describing: type(of: view))
-        let shortName = SwiftUIDebugParser.splitGeneric(swiftName).base
+        let shortName = SwiftUIDebugParser.genericBase(swiftName)
         let hosting = isHostingView(view)
         var system = system || view is UINavigationBar || view is UITabBar || view is UIToolbar
             || Self.systemContainers.contains(where: { className.hasPrefix($0) })

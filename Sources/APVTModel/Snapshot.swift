@@ -224,6 +224,9 @@ public struct TextInfo: Codable, Sendable {
     public var layoutHeight: Double?
     /// A text field's placeholder; `string` is its text.
     public var placeholder: String?
+    /// `string` is what SwiftUI laid out and drew, read from its resolved text: what reading the
+    /// Text again (accessibility, a date formatted relative to now) gives may differ.
+    public var drawn: Bool?
 
     public init(string: String) {
         self.string = string

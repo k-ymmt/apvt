@@ -279,6 +279,9 @@ public struct Analyzer: Sendable {
                       let shared = va.intersection(vb), shared.width > 1, shared.height > 1 else { continue }
                 // A sheet covers the screen that presents it: they share the window, not a layout.
                 if let pa = s.presentation(of: a), let pb = s.presentation(of: b), pa != pb { continue }
+                // Content scrolling under a bar with a background of its own (a safeAreaInset's,
+                // a floating toolbar's): the bar covers what passes beneath it.
+                if coversScrolled(s, a, b, shared) || coversScrolled(s, b, a, shared) { continue }
                 // A SwiftUI control and the native view it hosts (TextField → UITextField,
                 // TextEditor → the NSTextView inside its scroll view) are one.
                 if a.node.source != b.node.source, sameFrame(a.frame, b.frame) || hosts(a, b) || hosts(b, a) { continue }
@@ -369,6 +372,17 @@ public struct Analyzer: Sendable {
                                 frame: ref.map { s[$0].frame }))
         }
         return issues
+    }
+
+    /// `content` scrolls in a scroll view `bar` is not inside, and `bar` sits on a background
+    /// (its own or an ancestor's, outside that scroll view) that spans where they meet.
+    private func coversScrolled(_ s: IndexedSnapshot, _ bar: IndexedSnapshot.Entry, _ content: IndexedSnapshot.Entry, _ shared: Rect) -> Bool {
+        guard let scroll = content.scrollAncestor, !bar.ancestors.contains(scroll) else { return false }
+        return ([bar.ref] + bar.ancestors.reversed()).lazy.map { s[$0] }.prefix(12).contains { e in
+            // (Not one behind the scroll view too: that separates nothing.)
+            e.node.hasModifier("background") && !e.ancestors.contains(scroll) && !s.isAncestor(e.ref, of: scroll)
+                && e.frame.contains(shared, tolerance: 1)
+        }
     }
 
     /// `control` is a SwiftUI control and `view` a native view drawn inside it.

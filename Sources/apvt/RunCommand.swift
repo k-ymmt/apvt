@@ -120,6 +120,8 @@ struct Tap: ParsableCommand {
     var double = false
     @Flag(help: "macOS: click with the right button (a context menu).")
     var right = false
+    @Flag(help: "Also match system chrome and private views (a #identifier reaches them on its own when nothing of the app's matches).")
+    var includeSystem = false
     @OptionGroup var target: TargetOptions
     @OptionGroup var output: JSONFlag
 
@@ -132,7 +134,8 @@ struct Tap: ParsableCommand {
                 }
             }
             if double && right { throw APVTError(.usage, "--double and --right together: a right double click is not supported") }
-            let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback, style: style)
+            let report = try Session.tap(target.target, selector: try NodeSelector(selector), index: index, fallback: fallback, style: style,
+                                         includeSystem: includeSystem)
             if output.json { printJSON(report); return 0 }
             let article = "aeiou".contains(report.method.first ?? "x") ? "an" : "a"
             var how = report.method == "focus" ? "by giving it the keyboard focus" : "with \(article) \(report.method)"
