@@ -38,7 +38,7 @@ struct APVT: ParsableCommand {
         More: apvt guide (workflow, selectors, Xcode launches) · apvt skill \
         (SKILL.md for coding agents) · apvt <command> --help
         """,
-        version: "0.9.0",
+        version: "0.9.1",
         subcommands: [Run.self, FlowCommand.self, Launch.self, Setup.self, Teardown.self, Status.self, LaunchEnv.self, Inspect.self, Verify.self, Tree.self, Query.self, Assert.self,
                       Screenshot.self, Tap.self, Key.self, Shake.self, TypeText.self, Net.self, Logs.self, Perf.self, Crash.self, Rules.self, Guide.self, Skill.self, Debug.self]
     )
